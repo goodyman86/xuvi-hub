@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const cheDoLuu = localStorage.getItem('xuvihub_theme');
+        if (cheDoLuu === 'light' || cheDoLuu === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = cheDoLuu;
+        }
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn localStorage
+      }
+    </script>
+    <title>XuVi Hub</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231C1B18'/><circle cx='16' cy='16' r='6' fill='%23F7F6F2'/></svg>"
+    />
+    <link rel="stylesheet" href="/giao-dien.css" />
+  </head>
+  <body>
+    <div class="khung-trang">
+      <header class="thanh-dau">
+        <div class="thuong-hieu">
+          <span class="dau-tram" aria-hidden="true"></span>
+          <h1>XuVi Hub</h1>
+          <span id="ngay-hien-tai" class="ngay-nho" aria-live="polite"></span>
+        </div>
+
+        <div class="hanh-dong-dau">
+          <button
+            type="button"
+            id="nut-lam-moi"
+            class="nut-phang an"
+            title="Cập nhật lại số liệu"
+          >
+            Làm mới
+          </button>
+          <button
+            type="button"
+            id="nut-doi-nen"
+            class="nut-phang"
+            aria-label="Đổi chế độ sáng tối"
+          >
+            <span class="nhan-sang">Nền tối</span>
+            <span class="nhan-toi">Nền sáng</span>
+          </button>
+          <button type="button" id="nut-khoa" class="nut-phang an">Đăng xuất</button>
+        </div>
+      </header>
+
+      <!-- Màn hình đăng nhập -->
+      <main id="man-khoa" class="man-khoa">
+        <form id="form-dang-nhap" class="the-khoa" novalidate>
+          <h2>Đăng nhập</h2>
+          <p class="mo-ta-nho">Nhập tài khoản quản trị để mở XuVi Hub.</p>
+
+          <div class="nhom-truong">
+            <label for="o-tai-khoan" class="nhan-o">Tài khoản</label>
+            <input
+              id="o-tai-khoan"
+              name="username"
+              type="text"
+              autocomplete="username"
+              placeholder="admin"
+              required
+            />
+          </div>
+
+          <div class="nhom-truong">
+            <label for="o-mat-khau" class="nhan-o">Mật khẩu</label>
+            <div class="o-mat-khau-wrap">
+              <input
+                id="o-mat-khau"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Nhập mật khẩu..."
+                required
+              />
+              <button
+                type="button"
+                id="nut-hien-mat-khau"
+                class="nut-an-hien"
+                aria-label="Hiện mật khẩu"
+                aria-pressed="false"
+              >
+                Hiện
+              </button>
+            </div>
+          </div>
+
+          <div class="hang-tuy-chon">
+            <label class="o-ghi-nho">
+              <input id="o-ghi-nho" name="remember" type="checkbox" checked />
+              <span>Ghi nhớ 7 ngày</span>
+            </label>
+            <button type="submit" id="nut-mo-khoa" class="nut-chinh">Đăng nhập</button>
+          </div>
+
+          <p id="loi-dang-nhap" class="thong-bao-loi" role="alert" aria-live="polite"></p>
+        </form>
+      </main>
+
+      <!-- Nội dung chính 1 trang duy nhất -->
+      <main id="noi-dung-chinh" class="noi-dung-chinh an">
+        <!-- Hàng trên cùng: 4 con số lớn -->
+        <section class="luoi-so-lieu" aria-label="Số liệu nhanh">
+          <article class="o-so">
+            <span class="nhan-so">Hôm nay</span>
+            <strong id="so-hom-nay" class="gia-tri-so">0</strong>
+          </article>
+          <article class="o-so">
+            <span class="nhan-so">7 ngày qua</span>
+            <strong id="so-bay-ngay" class="gia-tri-so">0</strong>
+          </article>
+          <article class="o-so">
+            <span class="nhan-so">Góp ý chờ xem</span>
+            <strong id="so-cho-xem" class="gia-tri-so">0</strong>
+          </article>
+          <article class="o-so">
+            <span class="nhan-so">Dự án đang chạy</span>
+            <strong id="so-du-an" class="gia-tri-so">0</strong>
+          </article>
+        </section>
+
+        <!-- Khu giữa: 3 thẻ dự án -->
+        <section class="khu-vuc" aria-labelledby="tieu-de-du-an">
+          <div class="dau-khu-vuc">
+            <h2 id="tieu-de-du-an">Các dự án</h2>
+            <span id="trang-thai-tai" class="ghi-chu-nho" aria-live="polite"></span>
+          </div>
+          <div id="luoi-du-an" class="luoi-du-an"></div>
+        </section>
+
+        <!-- Khu dưới: Hộp thư góp ý chung -->
+        <section id="khu-gop-y" class="khu-vuc" aria-labelledby="tieu-de-gop-y">
+          <div class="dau-khu-vuc dau-gop-y">
+            <h2 id="tieu-de-gop-y">Hộp thư góp ý</h2>
+            <div id="bo-loc-gop-y" class="bo-loc-gop-y" role="tablist" aria-label="Lọc góp ý"></div>
+          </div>
+          <div id="danh-sach-gop-y" class="danh-sach-gop-y"></div>
+        </section>
+      </main>
+    </div>
+
+    <div id="thong-bao-nhanh" class="thong-bao-nhanh" role="status" aria-live="polite"></div>
+
+    <script type="module" src="/dieu-khien.js"></script>
+  </body>
+</html>

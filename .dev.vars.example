@@ -1,0 +1,4 @@
+# Sao chép file này thành .dev.vars khi chạy local (không commit .dev.vars lên git)
+# Tài khoản quản trị (tùy chọn, mặc định là "admin" nếu bỏ trống)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=thay-mat-khau-cua-ban-tai-day

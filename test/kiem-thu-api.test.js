@@ -1,0 +1,204 @@
+import { env, exports } from 'cloudflare:workers';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+const MAT_KHAU_TEST = 'mat-khau-kiem-thu-xuvi';
+
+const KHOI_TAO_BANG_SQL = [
+  `CREATE TABLE IF NOT EXISTS luot_xem (
+    ngay TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    so_luot INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (ngay, project_id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS gop_y (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id TEXT NOT NULL,
+    noi_dung TEXT NOT NULL,
+    lien_he TEXT NOT NULL DEFAULT '',
+    trang_thai TEXT NOT NULL DEFAULT 'moi' CHECK (trang_thai IN ('moi', 'dang_ngo', 'xong')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+];
+
+describe('API XuVi Hub', () => {
+  beforeAll(async () => {
+    for (const sql of KHOI_TAO_BANG_SQL) {
+      await env.DB.prepare(sql).run();
+    }
+  });
+
+  beforeEach(async () => {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM luot_xem'),
+      env.DB.prepare('DELETE FROM gop_y'),
+    ]);
+  });
+
+  it('trả về đầy đủ header CORS cho yêu cầu OPTIONS', async () => {
+    const res = await exports.default.fetch('http://example.com/api/view', { method: 'OPTIONS' });
+    expect(res.status).toBe(204);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect(res.headers.get('Access-Control-Allow-Methods')).toContain('PATCH');
+  });
+
+  it('cộng dồn lượt xem hôm nay theo ngày + project_id và từ chối mã dự án lạ', async () => {
+    const resLoi = await exports.default.fetch('http://example.com/api/view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: 'khong-ton-tai' }),
+    });
+    expect(resLoi.status).toBe(400);
+
+    for (let i = 0; i < 3; i += 1) {
+      const res = await exports.default.fetch('http://example.com/api/view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_id: 'numi' }),
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    }
+
+    const { results } = await env.DB.prepare('SELECT * FROM luot_xem').all();
+    expect(results).toHaveLength(1);
+    expect(results[0].project_id).toBe('numi');
+    expect(results[0].so_luot).toBe(3);
+  });
+
+  it('lưu góp ý mới và từ chối góp ý trống', async () => {
+    const resTrong = await exports.default.fetch('http://example.com/api/gop-y', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: 'signvn', noi_dung: '   ' }),
+    });
+    expect(resTrong.status).toBe(400);
+
+    const resOk = await exports.default.fetch('http://example.com/api/gop-y', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: 'signvn',
+        noi_dung: 'Giao diện ký tài liệu nhanh, mong thêm xuất PDF hàng loạt.',
+        lien_he: 'minh@example.com',
+      }),
+    });
+    expect(resOk.status).toBe(201);
+    const data = await resOk.json();
+    expect(data.ok).toBe(true);
+    expect(data.gop_y.trang_thai).toBe('moi');
+    expect(data.gop_y.project_id).toBe('signvn');
+  });
+
+  it('bảo vệ GET /api/tong-hop và PATCH /api/gop-y/:id bằng ADMIN_PASSWORD', async () => {
+    // Thiếu mật khẩu -> 401
+    const resThieu = await exports.default.fetch('http://example.com/api/tong-hop');
+    expect(resThieu.status).toBe(401);
+
+    // Sai mật khẩu -> 401
+    const resSai = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: 'Bearer sai-mat-khau' },
+    });
+    expect(resSai.status).toBe(401);
+
+    // Tạo dữ liệu mẫu
+    await exports.default.fetch('http://example.com/api/view', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: 'lumenvn' }),
+    });
+    const resGopY = await exports.default.fetch('http://example.com/api/gop-y', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: 'lumenvn',
+        noi_dung: 'Chữ dễ đọc, thêm nút tăng cỡ chữ trên điện thoại nhé.',
+      }),
+    });
+    const { gop_y: gopYMoi } = await resGopY.json();
+
+    // Đúng mật khẩu -> 200 kèm đủ 3 dự án và thống kê
+    const resTongHop = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    expect(resTongHop.status).toBe(200);
+    const tongHop = await resTongHop.json();
+    expect(tongHop.ok).toBe(true);
+    expect(tongHop.tong_quan.hom_nay).toBe(1);
+    expect(tongHop.tong_quan.bay_ngay_qua).toBe(1);
+    expect(tongHop.tong_quan.gop_y_cho_xem).toBe(1);
+    expect(tongHop.tong_quan.du_an_dang_chay).toBe(3);
+    expect(tongHop.du_an).toHaveLength(3);
+    expect(tongHop.du_an[0].bieu_do_7_ngay).toHaveLength(7);
+
+    // Đổi trạng thái không có mật khẩu -> 401
+    const resPatchKhongQuyen = await exports.default.fetch(`http://example.com/api/gop-y/${gopYMoi.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trang_thai: 'dang_ngo' }),
+    });
+    expect(resPatchKhongQuyen.status).toBe(401);
+
+    // Đổi trạng thái hợp lệ -> 200
+    const resPatchOk = await exports.default.fetch(`http://example.com/api/gop-y/${gopYMoi.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${MAT_KHAU_TEST}`,
+      },
+      body: JSON.stringify({ trang_thai: 'xong' }),
+    });
+    expect(resPatchOk.status).toBe(200);
+    const duLieuCapNhat = await resPatchOk.json();
+    expect(duLieuCapNhat.gop_y.trang_thai).toBe('xong');
+
+    // Góp ý chờ xem giảm về 0
+    const resSau = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    const tongHopSau = await resSau.json();
+    expect(tongHopSau.tong_quan.gop_y_cho_xem).toBe(0);
+  });
+
+  it('đăng nhập tạo HttpOnly cookie hợp lệ, từ chối cookie giả và đăng xuất xóa cookie', async () => {
+    // Sai tài khoản hoặc mật khẩu -> 401
+    const resSai = await exports.default.fetch('http://example.com/api/dang-nhap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tai_khoan: 'admin', mat_khau: 'sai-mat-khau', ghi_nho: true }),
+    });
+    expect(resSai.status).toBe(401);
+
+    // Đúng tài khoản (mặc định admin) + mật khẩu -> 200 kèm Set-Cookie HttpOnly
+    const resDangNhap = await exports.default.fetch('http://example.com/api/dang-nhap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tai_khoan: 'admin', mat_khau: MAT_KHAU_TEST, ghi_nho: true }),
+    });
+    expect(resDangNhap.status).toBe(200);
+    const setCookie = resDangNhap.headers.get('Set-Cookie') || '';
+    expect(setCookie).toContain('xuvihub_session=');
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('Max-Age=604800');
+
+    const cookieGiaTri = setCookie.split(';')[0];
+
+    // Dùng cookie phiên để gọi GET /api/tong-hop -> 200
+    const resCoCookie = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Cookie: cookieGiaTri },
+    });
+    expect(resCoCookie.status).toBe(200);
+
+    // Cookie bị sửa chữ ký -> 401
+    const resCookieGia = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Cookie: `${cookieGiaTri}x` },
+    });
+    expect(resCookieGia.status).toBe(401);
+
+    // Đăng xuất -> xóa cookie (Max-Age=0)
+    const resDangXuat = await exports.default.fetch('http://example.com/api/dang-xuat', {
+      method: 'POST',
+    });
+    expect(resDangXuat.status).toBe(200);
+    expect(resDangXuat.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+});

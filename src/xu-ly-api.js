@@ -1,0 +1,214 @@
+import { DANH_SACH_DU_AN, TRANG_THAI_GOP_Y, timDuAnTheoId } from './cau-hinh-du-an.js';
+import {
+  capNhatTrangThaiGopY,
+  layDuLieuTongHop,
+  tangLuotXem,
+  themGopY,
+} from './co-so-du-lieu.js';
+import {
+  CORS_HEADERS,
+  kiemTraQuyenAdmin,
+  layTaiKhoanAdmin,
+  layThoiHanPhienGiay,
+  phanHoiJson,
+  phanHoiOptions,
+  soSanhAnToan,
+  taoHeaderCookieDangNhap,
+  taoHeaderCookieDangXuat,
+  taoTokenPhien,
+} from './xac-thuc-cors.js';
+
+const DO_DAI_NOI_DUNG_TOI_DA = 2000;
+const DO_DAI_LIEN_HE_TOI_DA = 200;
+
+/**
+ * Đọc JSON body an toàn, tránh lỗi khi client gửi payload sai định dạng.
+ * @param {Request} request
+ */
+async function docJsonAnToan(request) {
+  try {
+    const duLieu = await request.json();
+    if (!duLieu || typeof duLieu !== 'object' || Array.isArray(duLieu)) {
+      return null;
+    }
+    return duLieu;
+  } catch {
+    return null;
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const duongDan = url.pathname;
+    const phuongThuc = request.method.toUpperCase();
+
+    try {
+      // Preflight CORS cho toàn bộ API
+      if (duongDan.startsWith('/api/') && phuongThuc === 'OPTIONS') {
+        return phanHoiOptions();
+      }
+
+      // POST /api/dang-nhap { tai_khoan, mat_khau, ghi_nho }
+      if (duongDan === '/api/dang-nhap' && phuongThuc === 'POST') {
+        const matKhauHeThong = typeof env.ADMIN_PASSWORD === 'string' ? env.ADMIN_PASSWORD : '';
+        if (!matKhauHeThong) {
+          return phanHoiJson(
+            { ok: false, error: 'Chưa cấu hình biến môi trường ADMIN_PASSWORD trên Worker.' },
+            500
+          );
+        }
+
+        const body = await docJsonAnToan(request);
+        const taiKhoanGuiLen =
+          typeof body?.tai_khoan === 'string' ? body.tai_khoan.trim().toLowerCase() : '';
+        const matKhauGuiLen = typeof body?.mat_khau === 'string' ? body.mat_khau : '';
+        const ghiNho = Boolean(body?.ghi_nho);
+
+        if (!taiKhoanGuiLen || !matKhauGuiLen) {
+          return phanHoiJson({ ok: false, error: 'Vui lòng nhập đủ tài khoản và mật khẩu.' }, 400);
+        }
+
+        const taiKhoanChuan = layTaiKhoanAdmin(env).toLowerCase();
+        const [dungTaiKhoan, dungMatKhau] = await Promise.all([
+          soSanhAnToan(taiKhoanGuiLen, taiKhoanChuan),
+          soSanhAnToan(matKhauGuiLen, matKhauHeThong),
+        ]);
+
+        if (!dungTaiKhoan || !dungMatKhau) {
+          return phanHoiJson({ ok: false, error: 'Tài khoản hoặc mật khẩu chưa đúng.' }, 401);
+        }
+
+        const thoiHan = layThoiHanPhienGiay(ghiNho);
+        const token = await taoTokenPhien(taiKhoanChuan, matKhauHeThong, thoiHan);
+        const cookieHeader = taoHeaderCookieDangNhap(token, request, ghiNho);
+
+        return phanHoiJson(
+          { ok: true, tai_khoan: layTaiKhoanAdmin(env) },
+          200,
+          { 'Set-Cookie': cookieHeader }
+        );
+      }
+
+      // POST /api/dang-xuat
+      if (duongDan === '/api/dang-xuat' && phuongThuc === 'POST') {
+        return phanHoiJson(
+          { ok: true },
+          200,
+          { 'Set-Cookie': taoHeaderCookieDangXuat(request) }
+        );
+      }
+
+      // POST /api/view { project_id }
+      if (duongDan === '/api/view' && phuongThuc === 'POST') {
+        const body = await docJsonAnToan(request);
+        const duAn = body ? timDuAnTheoId(body.project_id) : null;
+        if (!duAn) {
+          return phanHoiJson({ ok: false, error: 'Mã dự án (project_id) không hợp lệ.' }, 400);
+        }
+
+        const ketQua = await tangLuotXem(env.DB, duAn.id);
+        return phanHoiJson({ ok: true, ...ketQua }, 200);
+      }
+
+      // POST /api/gop-y { project_id, noi_dung, lien_he }
+      if (duongDan === '/api/gop-y' && phuongThuc === 'POST') {
+        const body = await docJsonAnToan(request);
+        const duAn = body ? timDuAnTheoId(body.project_id) : null;
+        if (!duAn) {
+          return phanHoiJson({ ok: false, error: 'Mã dự án (project_id) không hợp lệ.' }, 400);
+        }
+
+        const noiDung = typeof body.noi_dung === 'string' ? body.noi_dung.trim() : '';
+        if (!noiDung) {
+          return phanHoiJson({ ok: false, error: 'Vui lòng nhập nội dung góp ý.' }, 400);
+        }
+        if (noiDung.length > DO_DAI_NOI_DUNG_TOI_DA) {
+          return phanHoiJson(
+            { ok: false, error: `Nội dung góp ý tối đa ${DO_DAI_NOI_DUNG_TOI_DA} ký tự.` },
+            400
+          );
+        }
+
+        const lienHe =
+          typeof body.lien_he === 'string'
+            ? body.lien_he.trim().slice(0, DO_DAI_LIEN_HE_TOI_DA)
+            : '';
+
+        const gopY = await themGopY(env.DB, {
+          projectId: duAn.id,
+          noiDung,
+          lienHe,
+        });
+
+        return phanHoiJson({ ok: true, gop_y: gopY }, 201);
+      }
+
+      // GET /api/tong-hop (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
+      if (duongDan === '/api/tong-hop' && phuongThuc === 'GET') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const tongHop = await layDuLieuTongHop(env.DB, DANH_SACH_DU_AN);
+        return phanHoiJson(tongHop, 200);
+      }
+
+      // PATCH /api/gop-y/:id (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
+      const khopId = duongDan.match(/^\/api\/gop-y\/(\d+)$/);
+      if (khopId && phuongThuc === 'PATCH') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const id = Number.parseInt(khopId[1], 10);
+        const body = await docJsonAnToan(request);
+        const trangThai = typeof body?.trang_thai === 'string' ? body.trang_thai.trim() : '';
+
+        if (!TRANG_THAI_GOP_Y.includes(trangThai)) {
+          return phanHoiJson(
+            { ok: false, error: 'Trạng thái phải là một trong: moi, dang_ngo, xong.' },
+            400
+          );
+        }
+
+        const capNhat = await capNhatTrangThaiGopY(env.DB, id, trangThai);
+        if (!capNhat) {
+          return phanHoiJson({ ok: false, error: 'Không tìm thấy góp ý này.' }, 404);
+        }
+
+        return phanHoiJson({ ok: true, gop_y: capNhat }, 200);
+      }
+
+      // Các đường dẫn /api/* khác
+      if (duongDan.startsWith('/api/')) {
+        return phanHoiJson({ ok: false, error: 'Không tìm thấy đường dẫn API.' }, 404);
+      }
+
+      // Phục vụ tài nguyên tĩnh từ thư mục public/
+      if (env.ASSETS) {
+        const phanHoiTinh = await env.ASSETS.fetch(request);
+        if (duongDan === '/theo-doi.js') {
+          const headers = new Headers(phanHoiTinh.headers);
+          headers.set('Access-Control-Allow-Origin', CORS_HEADERS['Access-Control-Allow-Origin']);
+          return new Response(phanHoiTinh.body, {
+            status: phanHoiTinh.status,
+            statusText: phanHoiTinh.statusText,
+            headers,
+          });
+        }
+        return phanHoiTinh;
+      }
+
+      return new Response('Không tìm thấy tài nguyên.', { status: 404 });
+    } catch (loi) {
+      console.error(
+        JSON.stringify({
+          message: 'loi_xu_ly_api',
+          method: phuongThuc,
+          path: duongDan,
+          error: loi instanceof Error ? loi.message : String(loi),
+        })
+      );
+      return phanHoiJson({ ok: false, error: 'Đã xảy ra lỗi hệ thống.' }, 500);
+    }
+  },
+};
