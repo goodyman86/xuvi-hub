@@ -26,3 +26,14 @@ Bắt buộc rà soát và tự cập nhật đầy đủ các chỗ liên quan 
   2. Chạy `npm test` đảm bảo toàn bộ test pass trên Cloudflare Workers runtime.
   3. Chạy `git pull --rebase origin main && git push origin main`.
 - Toàn bộ tên file mã nguồn giữ chuẩn **tiếng Việt không dấu**.
+## 3. Phân vai tự động (khi chạy chế độ Orchestrator)
+- **Model chính / Orchestrator (`Gemini Neon`):**
+  - Chỉ đảm nhận: phân tích yêu cầu, thiết kế kiến trúc, lập kế hoạch (`/plan`), xác định danh sách file cần sửa, và kiểm tra/duyệt kết quả cuối cùng.
+  - Không tự đọc/quét tràn lan các file không liên quan hoặc gõ lại toàn bộ file lớn nếu không cần thiết.
+- **Model thực thi / Executor (`Gemini Helium`):**
+  - Đảm nhận: tìm kiếm file cụ thể, viết/sửa code theo đúng kế hoạch, chạy lệnh build/test (`npm run version:build`, `npm test`), và sửa lỗi cú pháp nhỏ nếu có.
+  - Làm gọn từng bước, chỉ thay đổi đúng phần liên quan đến yêu cầu.
+- **Quy tắc chung bổ sung:**
+  - Căn đều chữ (`text-align: justify`) cho các đoạn mô tả hoặc nội dung góp ý dài.
+  - Trước khi sửa nhiều file, tóm tắt ngắn gọn kế hoạch gồm (1) file nào sẽ tạo/sửa và (2) làm gì.
+  - Không xóa dữ liệu, không đổi cấu hình Secrets/Bindings/D1 khi chưa có yêu cầu rõ ràng.
