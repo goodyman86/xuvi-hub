@@ -238,8 +238,12 @@ export async function layDuLieuNumi(env, fetchImpl = fetch) {
   }
 
   try {
+    const goiNumi =
+      fetchImpl === fetch && env.NUMI && typeof env.NUMI.fetch === 'function'
+        ? (url, init) => env.NUMI.fetch(url, init)
+        : fetchImpl;
     const cookieVal = await taoCookieHopThuNumi(adminKey);
-    const phanHoi = await fetchImpl(`${origin}/api/hop-thu`, {
+    const phanHoi = await goiNumi(`${origin}/api/hop-thu`, {
       method: 'GET',
       headers: {
         Cookie: `numi_ht=${cookieVal}`,
@@ -332,7 +336,12 @@ export async function thucHienThaoTacNumi(env, { hanhDong, id }, fetchImpl = fet
     form.set('khoa-xoa', adminKey);
   }
 
-  const phanHoi = await fetchImpl(`${origin}/api/hop-thu`, {
+  const goiNumi =
+    fetchImpl === fetch && env.NUMI && typeof env.NUMI.fetch === 'function'
+      ? (url, init) => env.NUMI.fetch(url, init)
+      : fetchImpl;
+
+  const phanHoi = await goiNumi(`${origin}/api/hop-thu`, {
     method: 'POST',
     headers: {
       Cookie: `numi_ht=${cookieVal}`,

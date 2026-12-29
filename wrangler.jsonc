@@ -16,6 +16,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "services": [
+    {
+      "binding": "NUMI",
+      "service": "numi"
+    }
+  ],
   "observability": {
     "enabled": true,
     "logs": {
