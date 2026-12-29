@@ -1,6 +1,6 @@
 # XuVi Hub — Hướng dẫn cài đặt & sử dụng
 
-Trung tâm điều khiển cá nhân trên **Cloudflare Workers + D1** để theo dõi lượt xem và hộp thư góp ý cho các dự án (**Numi**, **SignVN**, **Lumen VN** và các dự án mở rộng sau này).
+Trung tâm điều khiển cá nhân trên **Cloudflare Workers + D1** để theo dõi lượt xem, hộp thư góp ý cho các dự án (**Numi**, **SignVN**, **Lumen VN**) và đồng bộ 2 chiều xử lý đơn + góp ý trực tiếp với Numi.
 
 ---
 
