@@ -59,13 +59,13 @@ Thêm 1 thẻ `<script>` vào cuối `<head>` hoặc `<body>` của mỗi trang 
 
 ```html
 <!-- Numi -->
-<script src="https://xuvi-hub.ten-cua-ban.workers.dev/theo-doi.js" data-project="numi" defer></script>
+<script src="https://xuvi-hub.goodyman86-a14.workers.dev/theo-doi.js" data-project="numi" defer></script>
 
 <!-- SignVN -->
-<script src="https://xuvi-hub.ten-cua-ban.workers.dev/theo-doi.js" data-project="signvn" defer></script>
+<script src="https://xuvi-hub.goodyman86-a14.workers.dev/theo-doi.js" data-project="signvn" defer></script>
 
 <!-- Lumen VN -->
-<script src="https://xuvi-hub.ten-cua-ban.workers.dev/theo-doi.js" data-project="lumenvn" defer></script>
+<script src="https://xuvi-hub.goodyman86-a14.workers.dev/theo-doi.js" data-project="lumenvn" defer></script>
 ```
 
 Khi trang tải xong, `theo-doi.js` tự gửi `POST /api/view`. Khi người dùng gửi góp ý trên trang của bạn, chỉ cần gọi thẳng:
