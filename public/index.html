@@ -52,8 +52,13 @@
         </div>
       </header>
 
+      <!-- Màn hình chờ kiểm tra phiên khi tải lại trang (tránh nháy màn đăng nhập) -->
+      <main id="man-cho" class="man-cho" aria-live="polite">
+        <p class="ghi-chu-nho">Đang kiểm tra phiên đăng nhập…</p>
+      </main>
+
       <!-- Màn hình đăng nhập -->
-      <main id="man-khoa" class="man-khoa">
+      <main id="man-khoa" class="man-khoa an">
         <form id="form-dang-nhap" class="the-khoa" novalidate>
           <h2>Đăng nhập</h2>
           <p class="mo-ta-nho">Nhập tài khoản quản trị để mở XuVi Hub.</p>
@@ -185,6 +190,13 @@
 
     <div id="thong-bao-nhanh" class="thong-bao-nhanh" role="status" aria-live="polite"></div>
 
+    <div id="ban-moi" class="ban-moi" role="status" hidden>
+      <p><b>XuVi Hub có bản mới</b>Tải lại để dùng bản mới nhất.</p>
+      <button type="button" class="nut-chinh">Tải lại</button>
+      <button type="button" class="nut-dong-ban-moi" aria-label="Để sau">×</button>
+    </div>
+
     <script type="module" src="/dieu-khien.js"></script>
+    <script type="module" src="/ban-moi.js"></script>
   </body>
 </html>

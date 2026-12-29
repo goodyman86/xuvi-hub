@@ -24,6 +24,7 @@ const phanTu = {
   nutLamMoi: document.getElementById('nut-lam-moi'),
   nutDoiNen: document.getElementById('nut-doi-nen'),
   nutKhoa: document.getElementById('nut-khoa'),
+  manCho: document.getElementById('man-cho'),
   manKhoa: document.getElementById('man-khoa'),
   formDangNhap: document.getElementById('form-dang-nhap'),
   oTaiKhoan: document.getElementById('o-tai-khoan'),
@@ -152,6 +153,7 @@ async function goiApi(duongDan, tuyChon = {}) {
 }
 
 function hienManKhoa(thongBaoLoi = '') {
+  phanTu.manCho?.classList.add('an');
   phanTu.noiDungChinh.classList.add('an');
   phanTu.nutLamMoi.classList.add('an');
   phanTu.nutKhoa.classList.add('an');
@@ -165,6 +167,7 @@ function hienManKhoa(thongBaoLoi = '') {
 }
 
 function hienDashboard() {
+  phanTu.manCho?.classList.add('an');
   phanTu.manKhoa.classList.add('an');
   phanTu.noiDungChinh.classList.remove('an');
   phanTu.nutLamMoi.classList.remove('an');
