@@ -308,12 +308,12 @@ function veLuoiDuAn() {
     soHomNay.textContent = dinhDangSo.format(duAn.luot_xem_hom_nay || 0);
 
     const chuHomNay = document.createElement('span');
-    chuHomNay.textContent = 'hôm nay';
+    chuHomNay.textContent = 'lượt xem hôm nay';
     homNayWrap.append(soHomNay, chuHomNay);
 
     const tongLuot = document.createElement('span');
     tongLuot.className = 'tong-luot';
-    tongLuot.textContent = `Tổng ${dinhDangSo.format(duAn.tong_luot_xem || 0)}`;
+    tongLuot.textContent = `Tổng: ${dinhDangSo.format(duAn.tong_luot_xem || 0)} lượt`;
 
     chiSo.append(homNayWrap, tongLuot);
 
@@ -351,9 +351,11 @@ function veLuoiDuAn() {
 
     const mocDau = document.createElement('span');
     mocDau.textContent = ngayDau;
+    const mocGiua = document.createElement('span');
+    mocGiua.textContent = '7 ngày gần nhất';
     const mocCuoi = document.createElement('span');
     mocCuoi.textContent = ngayCuoi;
-    trucNgay.append(mocDau, mocCuoi);
+    trucNgay.append(mocDau, mocGiua, mocCuoi);
 
     khungBieuDo.append(bieuDo, trucNgay);
 
