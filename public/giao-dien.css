@@ -78,17 +78,16 @@ body {
 
 .thuong-hieu {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   min-width: 0;
 }
 
-.dau-tram {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background-color: var(--chu-chinh);
-  align-self: center;
+.logo-hub {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: block;
   flex-shrink: 0;
 }
 
@@ -217,15 +216,30 @@ input:focus-visible {
   background-color: var(--nen-the);
 }
 
+.dau-the-khoa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.logo-khoa {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: block;
+  flex-shrink: 0;
+}
+
 .the-khoa h2 {
-  margin: 0 0 6px;
+  margin: 0 0 2px;
   font-size: 1.05rem;
   font-weight: 600;
 }
 
 .mo-ta-nho {
-  margin: 0 0 18px;
-  font-size: 0.88rem;
+  margin: 0;
+  font-size: 0.86rem;
   color: var(--chu-phu);
 }
 
