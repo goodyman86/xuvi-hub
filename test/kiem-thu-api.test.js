@@ -1,5 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { phanTichDonTuHtmlNumi } from '../src/don-numi.js';
 
 const MAT_KHAU_TEST = 'mat-khau-kiem-thu-xuvi';
 
@@ -200,5 +201,54 @@ describe('API XuVi Hub', () => {
     });
     expect(resDangXuat.status).toBe(200);
     expect(resDangXuat.headers.get('Set-Cookie')).toContain('Max-Age=0');
+  });
+
+  it('phân tích đúng đơn Numi từ HTML và chuyển hướng bảo mật cho nút Xem bản đầy đủ', async () => {
+    const htmlMau = `
+      <div class="mo">Đơn mở bản đầy đủ: <b>2</b> đơn đã hoàn thành (hôm nay: <b>1</b>), <b>1</b> đơn cần bạn xem.
+        <p class="nhom-don"><small>Đơn cần bạn xem (1):</small></p>
+        <table>
+          <tr><td><b>NCF 291226 003</b> <code>AAAA BBBB CCCC</code><br><small>49.000đ, 08:15 29/12/2026, khách báo đã chuyển, chưa thấy tin ngân hàng</small></td><td><button name="mo-don" value="13">Đã nhận tiền</button></td></tr>
+        </table>
+        <p class="nhom-don"><small>Đơn đã hoàn thành hôm nay, 29/12/2026 (1):</small></p>
+        <table>
+          <tr><td><b>NCF 291226 002</b> <code>DDDD EEEE FFFF</code><br><small>99.000đ, 07:10 29/12/2026, đã mở 07:12 29/12/2026, 1/3 thiết bị</small></td><td><button name="khoa-don" value="12">Khóa lại</button></td></tr>
+        </table>
+        <details class="gom gom-don"><summary>Đơn đã hoàn thành các ngày trước (1 đơn, 1 ngày)</summary>
+          <table>
+            <tr><td><b>NCF 281226 001</b> <code>1111 2222 3333</code><br><small>49.000đ, 20:00 28/12/2026, đã mở 20:02 28/12/2026</small></td><td><button name="khoa-don" value="11">Khóa lại</button></td></tr>
+          </table>
+        </details>
+      </div>
+    `;
+
+    const kq = phanTichDonTuHtmlNumi(htmlMau);
+    expect(kq).not.toBeNull();
+    expect(kq.da_hoan_thanh).toBe(2);
+    expect(kq.hom_nay).toBe(1);
+    expect(kq.can_xem).toBe(1);
+    expect(kq.tong_doanh_thu).toBe(148000);
+    expect(kq.doanh_thu_hom_nay).toBe(99000);
+    expect(kq.danh_sach).toHaveLength(3);
+    expect(kq.danh_sach[0].nhom).toBe('can_xem');
+    expect(kq.danh_sach[0].da_mo).toBe(false);
+
+    // Chưa đăng nhập -> chuyển hướng về trang đăng nhập /
+    const resChuaDn = await exports.default.fetch('http://example.com/api/numi/xem-day-du', {
+      redirect: 'manual',
+    });
+    expect(resChuaDn.status).toBe(302);
+    expect(resChuaDn.headers.get('Location')).toBe('/');
+
+    // Đã đăng nhập -> chuyển hướng sang /api/admin-bypass của Numi kèm Referrer-Policy: no-referrer
+    const resDaDn = await exports.default.fetch('http://example.com/api/numi/xem-day-du', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+      redirect: 'manual',
+    });
+    expect(resDaDn.status).toBe(302);
+    expect(resDaDn.headers.get('Location')).toBe(
+      'https://numi.goodyman86-a14.workers.dev/api/admin-bypass?key=khoa-bypass-numi-test'
+    );
+    expect(resDaDn.headers.get('Referrer-Policy')).toBe('no-referrer');
   });
 });

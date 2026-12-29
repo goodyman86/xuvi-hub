@@ -514,17 +514,197 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.tom-tat-don-the {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--bo-goc-nho);
+  border: 1px solid var(--vien);
+  background-color: var(--nen-phu);
+  font-size: 0.8rem;
+  color: var(--chu-phu);
+  font-variant-numeric: tabular-nums;
+}
+
+.tom-tat-don-the strong {
+  color: var(--chu-chinh);
+  font-weight: 600;
+}
+
+.tom-tat-don-the .can-xem-noi {
+  color: var(--mau-du-an);
+  font-weight: 600;
+}
+
 .chan-the-du-an {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: auto;
 }
 
 .chan-the-du-an .nut-lien-ket,
 .chan-the-du-an .nut-phang {
-  flex: 1;
+  flex: 1 1 auto;
   padding: 6px 10px;
   font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.chan-the-du-an .nut-day-du {
+  flex: 1 0 100%;
+}
+
+.nut-nhan-numi {
+  border-color: color-mix(in srgb, #7c5cfa 48%, var(--vien));
+  color: light-dark(#5b3fd6, #b7a4ff);
+}
+
+.nut-nhan-numi:hover {
+  border-color: #7c5cfa;
+  background-color: color-mix(in srgb, #7c5cfa 10%, var(--nen-the));
+}
+
+/* Khu đơn hàng Numi */
+.tieu-de-co-cham {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hanh-dong-don-numi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.khung-don-numi {
+  border-radius: var(--bo-goc);
+  border: 1px solid var(--vien);
+  background-color: var(--nen-the);
+  overflow: hidden;
+}
+
+.tom-tat-don-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--vien);
+}
+
+.o-don-nho {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-right: 1px solid var(--vien);
+}
+
+.o-don-nho:last-child {
+  border-right: none;
+}
+
+.o-don-nho span {
+  font-size: 0.78rem;
+  color: var(--chu-phu);
+}
+
+.o-don-nho strong {
+  font-size: 1.15rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.o-don-nho.noi-bat strong {
+  color: light-dark(#5b3fd6, #b7a4ff);
+}
+
+.thanh-loc-don {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--vien);
+  background-color: var(--nen-phu);
+}
+
+.dong-don-numi {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--vien);
+}
+
+.dong-don-numi:last-child {
+  border-bottom: none;
+}
+
+.thong-tin-don {
+  min-width: 0;
+  flex: 1;
+}
+
+.tieu-de-don-hang {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.ma-don-code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--vien);
+  background-color: var(--nen-phu);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: light-dark(#5b3fd6, #b7a4ff);
+  user-select: all;
+}
+
+.chi-tiet-don-hang {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--chu-phu);
+  font-variant-numeric: tabular-nums;
+}
+
+.nhan-tt-don {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--vien);
+  background-color: var(--nen-phu);
+  font-size: 0.76rem;
+  font-weight: 550;
+  color: var(--chu-phu);
+  white-space: nowrap;
+}
+
+.nhan-tt-don.can-xem {
+  border-color: color-mix(in srgb, #7c5cfa 48%, var(--vien));
+  background-color: color-mix(in srgb, #7c5cfa 10%, var(--nen-the));
+  color: light-dark(#5b3fd6, #b7a4ff);
+}
+
+.thong-bao-don-numi {
+  padding: 16px;
+  font-size: 0.88rem;
+  color: var(--chu-phu);
+}
+
+.thong-bao-don-numi code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--nen-phu);
+  font-size: 0.83rem;
 }
 
 /* Khu dưới: Hộp thư góp ý */
@@ -729,6 +909,19 @@ input:focus-visible {
 
   .luoi-du-an {
     grid-template-columns: 1fr;
+  }
+
+  .tom-tat-don-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .o-don-nho:nth-child(2) {
+    border-right: none;
+  }
+
+  .o-don-nho:nth-child(1),
+  .o-don-nho:nth-child(2) {
+    border-bottom: 1px solid var(--vien);
   }
 }
 

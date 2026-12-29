@@ -9,6 +9,7 @@ const NHAN_TRANG_THAI = [
 const trangThai = {
   duLieu: null,
   boLoc: 'tat_ca',
+  boLocDonNumi: 'tat_ca',
   dangTai: false,
   henGioThongBao: null,
 };
@@ -33,6 +34,8 @@ const phanTu = {
   soDuAn: document.getElementById('so-du-an'),
   trangThaiTai: document.getElementById('trang-thai-tai'),
   luoiDuAn: document.getElementById('luoi-du-an'),
+  noiDungDonNumi: document.getElementById('noi-dung-don-numi'),
+  nutNumiQuanTri: document.getElementById('nut-numi-quan-tri'),
   boLocGopY: document.getElementById('bo-loc-gop-y'),
   danhSachGopY: document.getElementById('danh-sach-gop-y'),
   khuGopY: document.getElementById('khu-gop-y'),
@@ -243,12 +246,18 @@ function veToanBoGiaoDien() {
   phanTu.soDuAn.textContent = dinhDangSo.format(tongQuan.du_an_dang_chay || dsDuAn.length);
 
   veLuoiDuAn();
+  veKhuDonNumi();
   veBoLocGopY();
   veDanhSachGopY();
 }
 
+function dinhDangTien(soTien) {
+  return `${dinhDangSo.format(Number(soTien) || 0)}đ`;
+}
+
 function veLuoiDuAn() {
   phanTu.luoiDuAn.textContent = '';
+  const donNumi = trangThai.duLieu.don_numi;
 
   for (const duAn of trangThai.duLieu.du_an) {
     const the = document.createElement('article');
@@ -339,7 +348,32 @@ function veLuoiDuAn() {
 
     khungBieuDo.append(bieuDo, trucNgay);
 
-    // Nút mở web thật + lọc góp ý dự án
+    // Dòng tóm tắt đơn nhanh riêng cho thẻ Numi
+    let dongDon = null;
+    if (duAn.id === 'numi' && donNumi && !donNumi.loi && typeof donNumi.da_hoan_thanh === 'number') {
+      dongDon = document.createElement('div');
+      dongDon.className = 'tom-tat-don-the';
+
+      const benTrai = document.createElement('span');
+      const soXong = document.createElement('strong');
+      soXong.textContent = dinhDangSo.format(donNumi.da_hoan_thanh);
+      benTrai.append(soXong, document.createTextNode(' đơn xong'));
+      if (donNumi.hom_nay > 0) {
+        benTrai.append(document.createTextNode(` (hôm nay ${donNumi.hom_nay})`));
+      }
+
+      const benPhai = document.createElement('span');
+      if (donNumi.can_xem > 0) {
+        benPhai.className = 'can-xem-noi';
+        benPhai.textContent = `${donNumi.can_xem} cần xem`;
+      } else {
+        benPhai.textContent = '0 cần xem';
+      }
+
+      dongDon.append(benTrai, benPhai);
+    }
+
+    // Nút mở web thật + lọc góp ý dự án (+ nút Xem bản đầy đủ cho Numi)
     const chanThe = document.createElement('div');
     chanThe.className = 'chan-the-du-an';
 
@@ -362,9 +396,157 @@ function veLuoiDuAn() {
     });
 
     chanThe.append(nutMoWeb, nutLocDuAn);
-    the.append(dauThe, chiSo, khungBieuDo, chanThe);
+
+    if (duAn.id === 'numi') {
+      const nutDayDu = document.createElement('a');
+      nutDayDu.className = 'nut-lien-ket nut-nhan-numi nut-day-du';
+      nutDayDu.href = '/api/numi/xem-day-du';
+      nutDayDu.target = '_blank';
+      nutDayDu.rel = 'noopener noreferrer';
+      nutDayDu.textContent = 'Xem bản đầy đủ ↗';
+      chanThe.append(nutDayDu);
+    }
+
+    if (dongDon) {
+      the.append(dauThe, chiSo, khungBieuDo, dongDon, chanThe);
+    } else {
+      the.append(dauThe, chiSo, khungBieuDo, chanThe);
+    }
     phanTu.luoiDuAn.append(the);
   }
+}
+
+function veKhuDonNumi() {
+  if (!phanTu.noiDungDonNumi) return;
+  phanTu.noiDungDonNumi.textContent = '';
+
+  const donNumi = trangThai.duLieu.don_numi;
+  if (donNumi?.url_quan_tri && phanTu.nutNumiQuanTri) {
+    phanTu.nutNumiQuanTri.href = donNumi.url_quan_tri;
+  }
+
+  const khung = document.createElement('div');
+  khung.className = 'khung-don-numi';
+
+  if (!donNumi || donNumi.loi) {
+    const thongBao = document.createElement('div');
+    thongBao.className = 'thong-bao-don-numi';
+    if (!donNumi || !donNumi.da_cau_hinh) {
+      thongBao.append(
+        document.createTextNode('Chưa kết nối đơn Numi. Thêm biến bí mật '),
+        (() => {
+          const c = document.createElement('code');
+          c.textContent = 'NUMI_ADMIN_KEY';
+          return c;
+        })(),
+        document.createTextNode(' (trùng với ADMIN_KEY của Numi) trên Cloudflare Workers để xem trực tiếp tại đây.')
+      );
+    } else {
+      thongBao.textContent = donNumi.loi;
+    }
+    khung.append(thongBao);
+    phanTu.noiDungDonNumi.append(khung);
+    return;
+  }
+
+  // Hàng 4 ô số gọn: Đã hoàn thành, Hôm nay, Cần xem, Doanh thu
+  const luoi = document.createElement('div');
+  luoi.className = 'tom-tat-don-grid';
+
+  const cacO = [
+    { nhan: 'Đã hoàn thành', giaTri: dinhDangSo.format(donNumi.da_hoan_thanh || 0), noiBat: false },
+    { nhan: 'Hoàn thành hôm nay', giaTri: dinhDangSo.format(donNumi.hom_nay || 0), noiBat: false },
+    { nhan: 'Cần xem', giaTri: dinhDangSo.format(donNumi.can_xem || 0), noiBat: (donNumi.can_xem || 0) > 0 },
+    { nhan: 'Doanh thu', giaTri: dinhDangTien(donNumi.tong_doanh_thu || 0), noiBat: false },
+  ];
+
+  for (const o of cacO) {
+    const el = document.createElement('div');
+    el.className = `o-don-nho${o.noiBat ? ' noi-bat' : ''}`;
+    const span = document.createElement('span');
+    span.textContent = o.nhan;
+    const strong = document.createElement('strong');
+    strong.textContent = o.giaTri;
+    el.append(span, strong);
+    luoi.append(el);
+  }
+  khung.append(luoi);
+
+  // Bộ lọc 1 chạm cho đơn Numi
+  const thanhLoc = document.createElement('div');
+  thanhLoc.className = 'thanh-loc-don';
+  thanhLoc.setAttribute('role', 'tablist');
+  thanhLoc.setAttribute('aria-label', 'Lọc đơn Numi');
+
+  const cacMucLoc = [
+    { ma: 'tat_ca', nhan: 'Tất cả' },
+    { ma: 'can_xem', nhan: `Cần xem (${donNumi.can_xem || 0})` },
+    { ma: 'hom_nay', nhan: `Hôm nay (${donNumi.hom_nay || 0})` },
+    { ma: 'ngay_truoc', nhan: 'Ngày trước' },
+  ];
+
+  for (const muc of cacMucLoc) {
+    const nut = document.createElement('button');
+    nut.type = 'button';
+    nut.role = 'tab';
+    nut.setAttribute('aria-selected', String(trangThai.boLocDonNumi === muc.ma));
+    nut.className = `nut-loc${trangThai.boLocDonNumi === muc.ma ? ' dang-chon' : ''}`;
+    nut.textContent = muc.nhan;
+    nut.addEventListener('click', () => {
+      trangThai.boLocDonNumi = muc.ma;
+      veKhuDonNumi();
+    });
+    thanhLoc.append(nut);
+  }
+  khung.append(thanhLoc);
+
+  // Danh sách các đơn
+  const tatCaDon = donNumi.danh_sach || [];
+  const dsLoc =
+    trangThai.boLocDonNumi === 'tat_ca'
+      ? tatCaDon
+      : tatCaDon.filter((d) => d.nhom === trangThai.boLocDonNumi);
+
+  if (dsLoc.length === 0) {
+    const trong = document.createElement('div');
+    trong.className = 'hop-thu-trong';
+    trong.textContent = 'Không có đơn nào trong mục này.';
+    khung.append(trong);
+  } else {
+    for (const don of dsLoc) {
+      const dong = document.createElement('article');
+      dong.className = 'dong-don-numi';
+
+      const trai = document.createElement('div');
+      trai.className = 'thong-tin-don';
+
+      const dongTieuDe = document.createElement('div');
+      dongTieuDe.className = 'tieu-de-don-hang';
+      dongTieuDe.append(document.createTextNode(don.tieu_de));
+
+      if (don.ma) {
+        const code = document.createElement('code');
+        code.className = 'ma-don-code';
+        code.textContent = don.ma;
+        dongTieuDe.append(code);
+      }
+
+      const chiTiet = document.createElement('p');
+      chiTiet.className = 'chi-tiet-don-hang';
+      chiTiet.textContent = don.chi_tiet;
+
+      trai.append(dongTieuDe, chiTiet);
+
+      const nhanTt = document.createElement('span');
+      nhanTt.className = `nhan-tt-don${don.da_mo ? '' : ' can-xem'}`;
+      nhanTt.textContent = don.da_mo ? 'Đã mở' : 'Cần xem';
+
+      dong.append(trai, nhanTt);
+      khung.append(dong);
+    }
+  }
+
+  phanTu.noiDungDonNumi.append(khung);
 }
 
 function veBoLocGopY() {

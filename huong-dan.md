@@ -40,9 +40,13 @@ Mở trình duyệt tại địa chỉ Wrangler hiển thị (mặc định `htt
    npm run db:migrate:remote
    ```
 
-3. Đặt mật khẩu quản trị (lưu dạng Secret, không lưu trong mã nguồn):
+3. Đặt mật khẩu quản trị và khóa kết nối Numi (lưu dạng Secret, không lưu trong mã nguồn):
    ```bash
    npx wrangler secret put ADMIN_PASSWORD
+   # Tùy chọn: lấy đơn hàng Numi trực tiếp vào XuVi Hub (nhập đúng giá trị ADMIN_KEY của Numi)
+   npx wrangler secret put NUMI_ADMIN_KEY
+   # Tùy chọn: bật nút "Xem bản đầy đủ ↗" mở thẳng bản full Numi (nhập đúng ADMIN_BYPASS_KEY của Numi)
+   npx wrangler secret put NUMI_BYPASS_KEY
    ```
    *(Tài khoản đăng nhập mặc định là `admin`. Nếu muốn đổi tên đăng nhập khác, chạy thêm `npx wrangler secret put ADMIN_USERNAME`.)*
 

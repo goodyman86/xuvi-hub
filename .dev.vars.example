@@ -2,3 +2,9 @@
 # Tài khoản quản trị (tùy chọn, mặc định là "admin" nếu bỏ trống)
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=thay-mat-khau-cua-ban-tai-day
+
+# Tích hợp Numi (tùy chọn):
+# NUMI_ADMIN_KEY = trùng với ADMIN_KEY trên Worker numi (để lấy danh sách đơn hàng)
+# NUMI_BYPASS_KEY = trùng với ADMIN_BYPASS_KEY trên Worker numi (cho nút "Xem bản đầy đủ")
+NUMI_ADMIN_KEY=
+NUMI_BYPASS_KEY=

@@ -8,6 +8,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           ADMIN_PASSWORD: 'mat-khau-kiem-thu-xuvi',
+          NUMI_BYPASS_KEY: 'khoa-bypass-numi-test',
         },
       },
     }),

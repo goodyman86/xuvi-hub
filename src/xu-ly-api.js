@@ -5,6 +5,7 @@ import {
   tangLuotXem,
   themGopY,
 } from './co-so-du-lieu.js';
+import { layThongTinDonNumi, taoUrlXemDayDuNumi } from './don-numi.js';
 import {
   CORS_HEADERS,
   kiemTraQuyenAdmin,
@@ -144,13 +145,50 @@ export default {
         return phanHoiJson({ ok: true, gop_y: gopY }, 201);
       }
 
+      // GET /api/numi/xem-day-du — chuyển hướng thẳng sang bản đầy đủ của Numi (không lộ key ra frontend)
+      if (duongDan === '/api/numi/xem-day-du' && phuongThuc === 'GET') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) {
+          return new Response(null, {
+            status: 302,
+            headers: { Location: '/', 'Cache-Control': 'no-store' },
+          });
+        }
+
+        const urlDich = taoUrlXemDayDuNumi(env);
+        if (!urlDich) {
+          return new Response(
+            `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xem bản đầy đủ Numi</title><body style="font-family:system-ui,sans-serif;max-width:460px;margin:48px auto;padding:0 16px;line-height:1.6"><h2>Chưa cấu hình NUMI_BYPASS_KEY</h2><p>Thêm biến bí mật <code>NUMI_BYPASS_KEY</code> (trùng với <code>ADMIN_BYPASS_KEY</code> của Numi) trên Cloudflare Workers để mở thẳng bản đầy đủ bằng 1 chạm.</p><p><a href="https://numi.goodyman86-a14.workers.dev">Mở trang Numi thường ↗</a></p></body></html>`,
+            {
+              status: 503,
+              headers: {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Cache-Control': 'no-store',
+              },
+            }
+          );
+        }
+
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: urlDich,
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+          },
+        });
+      }
+
       // GET /api/tong-hop (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
       if (duongDan === '/api/tong-hop' && phuongThuc === 'GET') {
         const loiXacThuc = await kiemTraQuyenAdmin(request, env);
         if (loiXacThuc) return loiXacThuc;
 
-        const tongHop = await layDuLieuTongHop(env.DB, DANH_SACH_DU_AN);
-        return phanHoiJson(tongHop, 200);
+        const [tongHop, donNumi] = await Promise.all([
+          layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
+          layThongTinDonNumi(env),
+        ]);
+        return phanHoiJson({ ...tongHop, don_numi: donNumi }, 200);
       }
 
       // PATCH /api/gop-y/:id (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)

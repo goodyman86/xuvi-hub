@@ -1,0 +1,235 @@
+const NUMI_ORIGIN = 'https://numi.goodyman86-a14.workers.dev';
+const THOI_HAN_COOKIE_MS = 5 * 60 * 1000; // 5 phút cho mỗi lần lấy dữ liệu phía server
+
+function chuyenHex(bytes) {
+  let kq = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    kq += bytes[i].toString(16).padStart(2, '0');
+  }
+  return kq;
+}
+
+/**
+ * Tạo giá trị cookie numi_ht khớp thuật toán ký HMAC-SHA256 của Numi.
+ * @param {string} adminKey
+ * @param {number} [hanMs]
+ */
+export async function taoCookieHopThuNumi(adminKey, hanMs = Date.now() + THOI_HAN_COOKIE_MS) {
+  const han = String(hanMs);
+  const boMaHoa = new TextEncoder();
+  const khoa = await crypto.subtle.importKey(
+    'raw',
+    boMaHoa.encode(adminKey),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const chuKy = new Uint8Array(
+    await crypto.subtle.sign('HMAC', khoa, boMaHoa.encode(`numi-hop-thu|${han}`))
+  );
+  return `${han}.${chuyenHex(chuKy)}`;
+}
+
+function giaiMaHtml(chuoi) {
+  return String(chuoi || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .trim();
+}
+
+function docGiaVnd(chiTiet) {
+  const khop = String(chiTiet || '').match(/([\d.]+)\s*đ/i);
+  if (!khop) return 0;
+  const so = Number.parseInt(khop[1].replace(/\./g, ''), 10);
+  return Number.isFinite(so) ? so : 0;
+}
+
+function tachCacHangDon(htmlPhan, nhom) {
+  const danhSach = [];
+  const bieuThucHang = /<tr><td>([\s\S]*?)<\/td><td[^>]*>([\s\S]*?)<\/td><\/tr>/gi;
+  let khop;
+
+  while ((khop = bieuThucHang.exec(htmlPhan)) !== null) {
+    const cotThongTin = khop[1];
+    const cotNut = khop[2];
+
+    const khopNut = cotNut.match(/name="(khoa-don|mo-don)"\s+value="(\d+)"/i);
+    if (!khopNut) continue;
+
+    const daMo = khopNut[1].toLowerCase() === 'khoa-don';
+    const id = Number.parseInt(khopNut[2], 10);
+
+    const khopTieuDe = cotThongTin.match(/<b>([\s\S]*?)<\/b>/i);
+    const khopMa = cotThongTin.match(/<code[^>]*>([\s\S]*?)<\/code>/i);
+    const khopChiTiet = cotThongTin.match(/<small>([\s\S]*?)<\/small>/i);
+
+    const tieuDe = khopTieuDe ? giaiMaHtml(khopTieuDe[1]) : `Đơn #${id}`;
+    const ma = khopMa ? giaiMaHtml(khopMa[1]) : '';
+    const chiTiet = khopChiTiet ? giaiMaHtml(khopChiTiet[1]) : '';
+    const gia = docGiaVnd(chiTiet);
+
+    danhSach.push({
+      id,
+      tieu_de: tieuDe,
+      ma,
+      gia,
+      chi_tiet: chiTiet,
+      da_mo: daMo,
+      nhom,
+    });
+  }
+
+  return danhSach;
+}
+
+/**
+ * Phân tích khối HTML "Đơn mở bản đầy đủ" trả về từ /api/hop-thu của Numi.
+ * @param {string} html
+ */
+export function phanTichDonTuHtmlNumi(html) {
+  const chuoi = String(html || '');
+  const viTriDon = chuoi.indexOf('Đơn mở bản đầy đủ:');
+  if (viTriDon === -1) {
+    return null;
+  }
+
+  // Giới hạn tới hết khối đơn (trước phần góp ý hoặc nút thoát)
+  const phanSau = chuoi.slice(viTriDon);
+  const diemCatGopY = phanSau.search(/<article\b|<p class="cuoi">/i);
+  const khoiDon = diemCatGopY >= 0 ? phanSau.slice(0, diemCatGopY) : phanSau;
+
+  // Đọc các con số tổng hợp ở dòng mở đầu
+  const khopHoanThanh = khoiDon.match(/Đơn mở bản đầy đủ:\s*<b>(\d+)<\/b>/i);
+  const khopHomNay = khoiDon.match(/hôm nay:\s*<b>(\d+)<\/b>/i);
+  const khopCanXem = khoiDon.match(/<b>(\d+)<\/b>\s*đơn cần bạn xem/i);
+
+  // Tách 3 nhóm đơn: cần xem, hoàn thành hôm nay, hoàn thành các ngày trước
+  const viTriCho = khoiDon.indexOf('Đơn cần bạn xem');
+  const viTriNay = khoiDon.indexOf('Đơn đã hoàn thành hôm nay');
+  const viTriCu = khoiDon.indexOf('Đơn đã hoàn thành các ngày trước');
+
+  const moc = [
+    { ten: 'can_xem', pos: viTriCho },
+    { ten: 'hom_nay', pos: viTriNay },
+    { ten: 'ngay_truoc', pos: viTriCu },
+  ]
+    .filter((m) => m.pos >= 0)
+    .sort((a, b) => a.pos - b.pos);
+
+  const danhSachDon = [];
+  for (let i = 0; i < moc.length; i += 1) {
+    const batDau = moc[i].pos;
+    const ketThuc = i + 1 < moc.length ? moc[i + 1].pos : khoiDon.length;
+    const doan = khoiDon.slice(batDau, ketThuc);
+    danhSachDon.push(...tachCacHangDon(doan, moc[i].ten));
+  }
+
+  let tongDoanhThu = 0;
+  let doanhThuHomNay = 0;
+  for (const don of danhSachDon) {
+    if (don.da_mo) {
+      tongDoanhThu += don.gia;
+      if (don.nhom === 'hom_nay') {
+        doanhThuHomNay += don.gia;
+      }
+    }
+  }
+
+  return {
+    da_hoan_thanh: khopHoanThanh ? Number.parseInt(khopHoanThanh[1], 10) : danhSachDon.filter((d) => d.da_mo).length,
+    hom_nay: khopHomNay ? Number.parseInt(khopHomNay[1], 10) : danhSachDon.filter((d) => d.nhom === 'hom_nay').length,
+    can_xem: khopCanXem ? Number.parseInt(khopCanXem[1], 10) : danhSachDon.filter((d) => !d.da_mo).length,
+    tong_doanh_thu: tongDoanhThu,
+    doanh_thu_hom_nay: doanhThuHomNay,
+    danh_sach: danhSachDon.slice(0, 60),
+  };
+}
+
+/**
+ * Lấy thông tin đơn hàng trực tiếp từ Numi (nếu đã cấu hình NUMI_ADMIN_KEY).
+ * Không làm lỗi toàn bộ dashboard nếu Numi tạm không kết nối được.
+ * @param {{ NUMI_ADMIN_KEY?: string, NUMI_BYPASS_KEY?: string, NUMI_ORIGIN?: string }} env
+ * @param {typeof fetch} [fetchImpl]
+ */
+export async function layThongTinDonNumi(env, fetchImpl = fetch) {
+  const origin = (env.NUMI_ORIGIN || NUMI_ORIGIN).replace(/\/+$/, '');
+  const coNutXemDayDu =
+    typeof env.NUMI_BYPASS_KEY === 'string' && env.NUMI_BYPASS_KEY.trim().length > 0;
+  const adminKey = typeof env.NUMI_ADMIN_KEY === 'string' ? env.NUMI_ADMIN_KEY.trim() : '';
+
+  if (!adminKey) {
+    return {
+      da_cau_hinh: false,
+      co_xem_day_du: coNutXemDayDu,
+      url_quan_tri: `${origin}/api/hop-thu`,
+      loi: 'Chưa cấu hình biến bí mật NUMI_ADMIN_KEY trên Worker.',
+    };
+  }
+
+  try {
+    const cookieVal = await taoCookieHopThuNumi(adminKey);
+    const phanHoi = await fetchImpl(`${origin}/api/hop-thu`, {
+      method: 'GET',
+      headers: {
+        Cookie: `numi_ht=${cookieVal}`,
+        Accept: 'text/html',
+      },
+    });
+
+    if (!phanHoi.ok) {
+      return {
+        da_cau_hinh: true,
+        co_xem_day_du: coNutXemDayDu,
+        url_quan_tri: `${origin}/api/hop-thu`,
+        loi: `Numi phản hồi mã ${phanHoi.status}.`,
+      };
+    }
+
+    const html = await phanHoi.text();
+    const ketQua = phanTichDonTuHtmlNumi(html);
+    if (!ketQua) {
+      return {
+        da_cau_hinh: true,
+        co_xem_day_du: coNutXemDayDu,
+        url_quan_tri: `${origin}/api/hop-thu`,
+        loi: 'NUMI_ADMIN_KEY chưa khớp với ADMIN_KEY trên Numi.',
+      };
+    }
+
+    return {
+      da_cau_hinh: true,
+      co_xem_day_du: coNutXemDayDu,
+      url_quan_tri: `${origin}/api/hop-thu`,
+      ...ketQua,
+    };
+  } catch (loi) {
+    console.error(
+      JSON.stringify({
+        message: 'loi_lay_don_numi',
+        error: loi instanceof Error ? loi.message : String(loi),
+      })
+    );
+    return {
+      da_cau_hinh: true,
+      co_xem_day_du: coNutXemDayDu,
+      url_quan_tri: `${origin}/api/hop-thu`,
+      loi: 'Tạm thời chưa kết nối được tới Numi.',
+    };
+  }
+}
+
+/**
+ * Tạo URL mở khóa bản đầy đủ Numi qua /api/admin-bypass (chỉ gọi từ phía server).
+ * @param {{ NUMI_BYPASS_KEY?: string, NUMI_ORIGIN?: string }} env
+ */
+export function taoUrlXemDayDuNumi(env) {
+  const bypassKey = typeof env.NUMI_BYPASS_KEY === 'string' ? env.NUMI_BYPASS_KEY.trim() : '';
+  if (!bypassKey) return null;
+  const origin = (env.NUMI_ORIGIN || NUMI_ORIGIN).replace(/\/+$/, '');
+  return `${origin}/api/admin-bypass?key=${encodeURIComponent(bypassKey)}`;
+}
