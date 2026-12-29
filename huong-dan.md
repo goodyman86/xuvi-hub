@@ -4,11 +4,10 @@ Trung tâm điều khiển cá nhân trên **Cloudflare Workers + D1** để the
 
 ---
 
-## 1. Cấu hình danh sách dự án
+## 1. Cấu hình danh sách dự án & tự động đồng bộ
 
-Mở file `src/cau-hinh-du-an.js`:
-- Cập nhật `url` thật của từng dự án (`numi`, `signvn`, `lumenvn`).
-- Sau này muốn thêm dự án thứ 4, 5: chỉ cần thêm **1 dòng** mới `{ id, ten, url, mau }` vào mảng `DANH_SACH_DU_AN`. Cả API, thẻ dự án và bộ lọc góp ý sẽ tự động cập nhật.
+- **Thêm dự án mới (thứ 4, 5, ...)**: mở `src/cau-hinh-du-an.js` và thêm **1 dòng** `{ id, ten, url, mau }` vào mảng `DANH_SACH_DU_AN` — API, 4 ô tổng quan, thẻ dự án và bộ lọc góp ý tự cập nhật theo. Đồng thời rà soát thêm các chỗ liên quan (đã ghi sẵn checklist trong `AGENTS.md`: `huong-dan.md`, `public/manifest.webmanifest`, `wrangler.jsonc`, `test/kiem-thu-api.test.js`).
+- **Thêm mục mới bên Numi (như `Bài tây` / `BAITAY` hay các mục sau này)**: XuVi Hub đọc hoàn toàn động từ `/api/hop-thu` của Numi nên bảng **Nút "Xem bản đầy đủ"**, lịch sử tăng/giảm theo ngày, danh sách đơn và ô tra đơn NCF đều **tự động hiện mục mới** mà không cần sửa code.
 
 ---
 

@@ -641,7 +641,7 @@ function veKhuThongKeNumi() {
 
     const nhan = document.createElement('span');
     nhan.className = 'nhan-ngay-gop-y';
-    nhan.textContent = `Nút "Xem bản đầy đủ"${xemDu.tu_ngay ? `, đếm từ ${xemDu.tu_ngay}` : ''}`;
+    nhan.textContent = `Nút "Xem bản đầy đủ" (${xemDu.danh_sach.length} mục)${xemDu.tu_ngay ? `, đếm từ ${xemDu.tu_ngay}` : ''}`;
 
     const moc = document.createElement('span');
     moc.className = 'tong-gop-y-ngay moc-so-sanh';
