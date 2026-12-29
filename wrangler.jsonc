@@ -12,8 +12,7 @@
     {
       "binding": "DB",
       "database_name": "xuvi-hub-db",
-      // Thay bằng database_id thật sau khi chạy: npx wrangler d1 create xuvi-hub-db
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "ebf1eb16-d511-48a0-9ba5-e54339d30c8d",
       "migrations_dir": "migrations"
     }
   ],
