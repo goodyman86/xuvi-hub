@@ -10,6 +10,7 @@ const trangThai = {
   duLieu: null,
   boLoc: 'tat_ca',
   boLocDonNumi: 'tat_ca',
+  ngayGopYMo: new Map(),
   dangTai: false,
   henGioThongBao: null,
 };
@@ -629,6 +630,193 @@ function layGopYDaLoc() {
   return tatCa.filter((item) => item.project_id === trangThai.boLoc);
 }
 
+function dinhDangNgayDayDu(chuoiNgay) {
+  if (!chuoiNgay || chuoiNgay === 'khac') return 'Ngày khác';
+  const phan = String(chuoiNgay).split('-');
+  if (phan.length !== 3) return chuoiNgay;
+  return `${phan[2]}/${phan[1]}/${phan[0]}`;
+}
+
+function layNgayVaMocGopY(gopY) {
+  if (gopY.nguon_du_lieu === 'numi') {
+    const chuoi = String(gopY.thoi_gian_hien_thi || '').trim();
+    const khopNgay = chuoi.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (khopNgay) {
+      const dd = khopNgay[1].padStart(2, '0');
+      const mm = khopNgay[2].padStart(2, '0');
+      const namSo = Number.parseInt(khopNgay[3], 10);
+      const yyyy = khopNgay[3].length === 2 ? String(2000 + namSo) : String(namSo);
+      const ngayKey = `${yyyy}-${mm}-${dd}`;
+      const khopGio = chuoi.match(/(\d{1,2}):(\d{2})/);
+      const hh = khopGio ? khopGio[1].padStart(2, '0') : '00';
+      const mi = khopGio ? khopGio[2] : '00';
+      const mocMs = Date.parse(`${ngayKey}T${hh}:${mi}:00+07:00`);
+      return { ngayKey, mocMs: Number.isFinite(mocMs) ? mocMs : 0 };
+    }
+    return { ngayKey: 'khac', mocMs: 0 };
+  }
+
+  if (gopY.created_at) {
+    const iso = gopY.created_at.includes('T')
+      ? gopY.created_at
+      : `${gopY.created_at.replace(' ', 'T')}Z`;
+    const ngay = new Date(iso);
+    if (!Number.isNaN(ngay.getTime())) {
+      const cacPhan = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).formatToParts(ngay);
+      const nam = cacPhan.find((p) => p.type === 'year')?.value;
+      const thang = cacPhan.find((p) => p.type === 'month')?.value;
+      const ngaySo = cacPhan.find((p) => p.type === 'day')?.value;
+      if (nam && thang && ngaySo) {
+        return { ngayKey: `${nam}-${thang}-${ngaySo}`, mocMs: ngay.getTime() };
+      }
+    }
+  }
+
+  return { ngayKey: 'khac', mocMs: 0 };
+}
+
+function gomGopYTheoNgay(dsHienThi) {
+  const nhomTheoNgay = new Map();
+
+  for (const gopY of dsHienThi) {
+    const { ngayKey, mocMs } = layNgayVaMocGopY(gopY);
+    if (!nhomTheoNgay.has(ngayKey)) {
+      nhomTheoNgay.set(ngayKey, []);
+    }
+    nhomTheoNgay.get(ngayKey).push({ gopY, mocMs });
+  }
+
+  return [...nhomTheoNgay.entries()]
+    .sort((a, b) => {
+      if (a[0] === 'khac') return 1;
+      if (b[0] === 'khac') return -1;
+      return b[0].localeCompare(a[0]);
+    })
+    .map(([ngayKey, danhSachKemMoc]) => {
+      danhSachKemMoc.sort((a, b) => b.mocMs - a.mocMs);
+      const danhSach = danhSachKemMoc.map((item) => item.gopY);
+      const choXem = danhSach.filter((item) => item.trang_thai !== 'xong').length;
+      return { ngayKey, danhSach, choXem };
+    });
+}
+
+function taoTheGopY(gopY, banDoDuAn) {
+  const laGopYNumi = gopY.nguon_du_lieu === 'numi';
+  const duAn = banDoDuAn.get(gopY.project_id) || {
+    ten: gopY.project_id,
+    mau: '#73726c',
+  };
+
+  const dong = document.createElement('article');
+  dong.className = `dong-gop-y${gopY.trang_thai === 'xong' ? ' da-xong' : ''}`;
+  dong.style.setProperty('--mau-du-an', duAn.mau);
+
+  // Hàng đầu: nhãn dự án + thời gian (+ nguồn khách nếu từ hộp thư Numi)
+  const dauDong = document.createElement('div');
+  dauDong.className = 'dau-dong-gop-y';
+
+  const trai = document.createElement('div');
+  trai.className = 'thong-tin-trai';
+
+  const nhanDuAn = document.createElement('span');
+  nhanDuAn.className = 'nhan-du-an';
+  const cham = document.createElement('span');
+  cham.className = 'cham-nho';
+  cham.style.backgroundColor = duAn.mau;
+  cham.setAttribute('aria-hidden', 'true');
+  nhanDuAn.append(cham, document.createTextNode(duAn.ten));
+
+  const thoiGian = document.createElement('time');
+  thoiGian.className = 'thoi-gian-gop-y';
+  if (laGopYNumi) {
+    thoiGian.textContent = gopY.thoi_gian_hien_thi || '';
+  } else {
+    thoiGian.dateTime = gopY.created_at;
+    thoiGian.textContent = dinhDangThoiGianGopY(gopY.created_at);
+  }
+
+  trai.append(nhanDuAn, thoiGian);
+  if (laGopYNumi && gopY.nguon_khach) {
+    const nguonEl = document.createElement('span');
+    nguonEl.className = 'nguon-khach';
+    nguonEl.textContent = `· ${gopY.nguon_khach}`;
+    trai.append(nguonEl);
+  }
+  dauDong.append(trai);
+
+  // Nội dung góp ý (căn đều text-align: justify)
+  const noiDung = document.createElement('p');
+  noiDung.className = 'noi-dung-gop-y';
+  noiDung.textContent = gopY.noi_dung;
+
+  // Chân dòng: liên hệ (nếu có) + nút thao tác trạng thái
+  const chanDong = document.createElement('div');
+  chanDong.className = 'chan-dong-gop-y';
+
+  if (gopY.lien_he && gopY.lien_he.trim()) {
+    const lienHe = document.createElement('span');
+    lienHe.className = 'lien-he-gop-y';
+    lienHe.textContent = `Liên hệ: ${gopY.lien_he}`;
+    chanDong.append(lienHe);
+  }
+
+  if (laGopYNumi) {
+    const nhomHanhDong = document.createElement('div');
+    nhomHanhDong.className = 'nhom-hanh-dong-gop-y';
+
+    const nutFix = document.createElement('button');
+    nutFix.type = 'button';
+    nutFix.className = `nut-nho${gopY.da_fix ? '' : ' nut-mo-don'}`;
+    nutFix.textContent = gopY.da_fix ? 'Mở lại' : 'Đã fix';
+    nutFix.addEventListener('click', () =>
+      thucHienThaoTacNumiUI(
+        gopY.da_fix ? 'bo-fix' : 'fix',
+        gopY.id,
+        nhomHanhDong,
+        gopY.da_fix ? 'Đã mở lại góp ý trên Numi.' : 'Đã đánh dấu xong trên Numi.'
+      )
+    );
+
+    const nutXoa = document.createElement('button');
+    nutXoa.type = 'button';
+    nutXoa.className = 'nut-nho nut-xoa-nho';
+    nutXoa.textContent = 'Xóa';
+    nutXoa.addEventListener('click', () => {
+      if (!window.confirm('Xóa góp ý này khỏi Numi?')) return;
+      thucHienThaoTacNumiUI('xoa', gopY.id, nhomHanhDong, 'Đã xóa góp ý trên Numi.');
+    });
+
+    nhomHanhDong.append(nutFix, nutXoa);
+    chanDong.append(nhomHanhDong);
+  } else {
+    const nhomTrangThai = document.createElement('div');
+    nhomTrangThai.className = 'nhom-trang-thai';
+    nhomTrangThai.setAttribute('role', 'group');
+    nhomTrangThai.setAttribute('aria-label', 'Trạng thái góp ý');
+
+    for (const tt of NHAN_TRANG_THAI) {
+      const nut = document.createElement('button');
+      nut.type = 'button';
+      nut.className = `nut-trang-thai${gopY.trang_thai === tt.ma ? ' dang-bat' : ''}`;
+      nut.textContent = tt.nhan;
+      nut.setAttribute('aria-pressed', String(gopY.trang_thai === tt.ma));
+
+      nut.addEventListener('click', () => doiTrangThaiGopY(gopY, tt.ma, nhomTrangThai));
+      nhomTrangThai.append(nut);
+    }
+
+    chanDong.append(nhomTrangThai);
+  }
+
+  dong.append(dauDong, noiDung, chanDong);
+  return dong;
+}
+
 function veDanhSachGopY() {
   phanTu.danhSachGopY.textContent = '';
 
@@ -643,116 +831,59 @@ function veDanhSachGopY() {
     return;
   }
 
-  for (const gopY of dsHienThi) {
-    const laGopYNumi = gopY.nguon_du_lieu === 'numi';
-    const duAn = banDoDuAn.get(gopY.project_id) || {
-      ten: gopY.project_id,
-      mau: '#73726c',
-    };
+  const homNay = trangThai.duLieu.hom_nay || '';
+  const cacNhomNgay = gomGopYTheoNgay(dsHienThi);
 
-    const dong = document.createElement('article');
-    dong.className = `dong-gop-y${gopY.trang_thai === 'xong' ? ' da-xong' : ''}`;
-    dong.style.setProperty('--mau-du-an', duAn.mau);
+  for (const nhom of cacNhomNgay) {
+    const laHomNay = Boolean(homNay) && nhom.ngayKey === homNay;
+    const macDinhMo = laHomNay || trangThai.boLoc === 'cho_xem';
+    const dangMo = trangThai.ngayGopYMo.has(nhom.ngayKey)
+      ? trangThai.ngayGopYMo.get(nhom.ngayKey)
+      : macDinhMo;
 
-    // Hàng đầu: nhãn dự án + thời gian (+ nguồn khách nếu từ hộp thư Numi)
-    const dauDong = document.createElement('div');
-    dauDong.className = 'dau-dong-gop-y';
+    const khoiNgay = document.createElement('details');
+    khoiNgay.className = `gom-ngay-gop-y${laHomNay ? ' la-hom-nay' : ''}`;
+    khoiNgay.open = dangMo;
+    khoiNgay.addEventListener('toggle', () => {
+      trangThai.ngayGopYMo.set(nhom.ngayKey, khoiNgay.open);
+    });
 
-    const trai = document.createElement('div');
-    trai.className = 'thong-tin-trai';
+    const tieuDe = document.createElement('summary');
+    tieuDe.className = 'tieu-de-ngay-gop-y';
 
-    const nhanDuAn = document.createElement('span');
-    nhanDuAn.className = 'nhan-du-an';
-    const cham = document.createElement('span');
-    cham.className = 'cham-nho';
-    cham.style.backgroundColor = duAn.mau;
-    cham.setAttribute('aria-hidden', 'true');
-    nhanDuAn.append(cham, document.createTextNode(duAn.ten));
+    const nhanNgay = document.createElement('span');
+    nhanNgay.className = 'nhan-ngay-gop-y';
+    nhanNgay.textContent = laHomNay
+      ? `Hôm nay, ${dinhDangNgayDayDu(nhom.ngayKey)}`
+      : nhom.ngayKey === 'khac'
+        ? 'Ngày khác'
+        : `Ngày ${dinhDangNgayDayDu(nhom.ngayKey)}`;
 
-    const thoiGian = document.createElement('time');
-    thoiGian.className = 'thoi-gian-gop-y';
-    if (laGopYNumi) {
-      thoiGian.textContent = gopY.thoi_gian_hien_thi || '';
-    } else {
-      thoiGian.dateTime = gopY.created_at;
-      thoiGian.textContent = dinhDangThoiGianGopY(gopY.created_at);
+    const thongKe = document.createElement('span');
+    thongKe.className = 'thong-ke-ngay-gop-y';
+
+    if (nhom.choXem > 0) {
+      const nhanCho = document.createElement('span');
+      nhanCho.className = 'nhan-cho-xem-ngay';
+      nhanCho.textContent = `${nhom.choXem} chờ xem`;
+      thongKe.append(nhanCho);
     }
 
-    trai.append(nhanDuAn, thoiGian);
-    if (laGopYNumi && gopY.nguon_khach) {
-      const nguonEl = document.createElement('span');
-      nguonEl.className = 'nguon-khach';
-      nguonEl.textContent = `· ${gopY.nguon_khach}`;
-      trai.append(nguonEl);
-    }
-    dauDong.append(trai);
+    const tongNgay = document.createElement('span');
+    tongNgay.className = 'tong-gop-y-ngay';
+    tongNgay.textContent = `${nhom.danhSach.length} góp ý`;
+    thongKe.append(tongNgay);
 
-    // Nội dung góp ý (căn đều text-align: justify)
-    const noiDung = document.createElement('p');
-    noiDung.className = 'noi-dung-gop-y';
-    noiDung.textContent = gopY.noi_dung;
+    tieuDe.append(nhanNgay, thongKe);
 
-    // Chân dòng: liên hệ (nếu có) + nút thao tác trạng thái
-    const chanDong = document.createElement('div');
-    chanDong.className = 'chan-dong-gop-y';
-
-    if (gopY.lien_he && gopY.lien_he.trim()) {
-      const lienHe = document.createElement('span');
-      lienHe.className = 'lien-he-gop-y';
-      lienHe.textContent = `Liên hệ: ${gopY.lien_he}`;
-      chanDong.append(lienHe);
+    const noiDungNgay = document.createElement('div');
+    noiDungNgay.className = 'noi-dung-ngay-gop-y';
+    for (const gopY of nhom.danhSach) {
+      noiDungNgay.append(taoTheGopY(gopY, banDoDuAn));
     }
 
-    if (laGopYNumi) {
-      const nhomHanhDong = document.createElement('div');
-      nhomHanhDong.className = 'nhom-hanh-dong-gop-y';
-
-      const nutFix = document.createElement('button');
-      nutFix.type = 'button';
-      nutFix.className = `nut-nho${gopY.da_fix ? '' : ' nut-mo-don'}`;
-      nutFix.textContent = gopY.da_fix ? 'Mở lại' : 'Đã fix';
-      nutFix.addEventListener('click', () =>
-        thucHienThaoTacNumiUI(
-          gopY.da_fix ? 'bo-fix' : 'fix',
-          gopY.id,
-          nhomHanhDong,
-          gopY.da_fix ? 'Đã mở lại góp ý trên Numi.' : 'Đã đánh dấu xong trên Numi.'
-        )
-      );
-
-      const nutXoa = document.createElement('button');
-      nutXoa.type = 'button';
-      nutXoa.className = 'nut-nho nut-xoa-nho';
-      nutXoa.textContent = 'Xóa';
-      nutXoa.addEventListener('click', () => {
-        if (!window.confirm('Xóa góp ý này khỏi Numi?')) return;
-        thucHienThaoTacNumiUI('xoa', gopY.id, nhomHanhDong, 'Đã xóa góp ý trên Numi.');
-      });
-
-      nhomHanhDong.append(nutFix, nutXoa);
-      chanDong.append(nhomHanhDong);
-    } else {
-      const nhomTrangThai = document.createElement('div');
-      nhomTrangThai.className = 'nhom-trang-thai';
-      nhomTrangThai.setAttribute('role', 'group');
-      nhomTrangThai.setAttribute('aria-label', 'Trạng thái góp ý');
-
-      for (const tt of NHAN_TRANG_THAI) {
-        const nut = document.createElement('button');
-        nut.type = 'button';
-        nut.className = `nut-trang-thai${gopY.trang_thai === tt.ma ? ' dang-bat' : ''}`;
-        nut.textContent = tt.nhan;
-        nut.setAttribute('aria-pressed', String(gopY.trang_thai === tt.ma));
-
-        nut.addEventListener('click', () => doiTrangThaiGopY(gopY, tt.ma, nhomTrangThai));
-        nhomTrangThai.append(nut);
-      }
-
-      chanDong.append(nhomTrangThai);
-    }
-
-    dong.append(dauDong, noiDung, chanDong);
-    phanTu.danhSachGopY.append(dong);
+    khoiNgay.append(tieuDe, noiDungNgay);
+    phanTu.danhSachGopY.append(khoiNgay);
   }
 }
 
