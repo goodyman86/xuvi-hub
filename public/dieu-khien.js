@@ -215,12 +215,19 @@ async function taiDuLieu(imLangKhiChuaDangNhap = false) {
 }
 
 /* --- Render giao diện --- */
+function layTatCaGopY() {
+  const dsD1 = trangThai.duLieu?.gop_y || [];
+  const dsNumi = trangThai.duLieu?.gop_y_numi?.danh_sach || [];
+  return [...dsD1, ...dsNumi];
+}
+
 function tinhLaiChiSoGopY() {
-  const { du_an: dsDuAn, gop_y: dsGopY, tong_quan: tongQuan } = trangThai.duLieu;
+  const { du_an: dsDuAn, tong_quan: tongQuan } = trangThai.duLieu;
+  const tatCa = layTatCaGopY();
   const demMoi = new Map();
   let tongChoXem = 0;
 
-  for (const item of dsGopY) {
+  for (const item of tatCa) {
     if (item.trang_thai === 'moi') {
       demMoi.set(item.project_id, (demMoi.get(item.project_id) || 0) + 1);
     }
@@ -237,6 +244,7 @@ function tinhLaiChiSoGopY() {
 
 function veToanBoGiaoDien() {
   if (!trangThai.duLieu) return;
+  tinhLaiChiSoGopY();
   const { hom_nay: homNay, tong_quan: tongQuan, du_an: dsDuAn } = trangThai.duLieu;
 
   phanTu.ngayHienTai.textContent = dinhDangNgayNgan(homNay);
@@ -537,11 +545,39 @@ function veKhuDonNumi() {
 
       trai.append(dongTieuDe, chiTiet);
 
+      const cumPhai = document.createElement('div');
+      cumPhai.className = 'thao-tac-don-hang';
+
       const nhanTt = document.createElement('span');
       nhanTt.className = `nhan-tt-don${don.da_mo ? '' : ' can-xem'}`;
       nhanTt.textContent = don.da_mo ? 'Đã mở' : 'Cần xem';
 
-      dong.append(trai, nhanTt);
+      const nutChinhDon = document.createElement('button');
+      nutChinhDon.type = 'button';
+      nutChinhDon.className = `nut-nho${don.da_mo ? '' : ' nut-mo-don'}`;
+      nutChinhDon.textContent = don.da_mo ? 'Khóa lại' : 'Đã nhận tiền';
+      nutChinhDon.addEventListener('click', () =>
+        thucHienThaoTacNumiUI(
+          don.da_mo ? 'khoa-don' : 'mo-don',
+          don.id,
+          cumPhai,
+          don.da_mo ? 'Đã khóa lại đơn.' : 'Đã xác nhận tiền và mở đơn.'
+        )
+      );
+
+      const nutXoaDon = document.createElement('button');
+      nutXoaDon.type = 'button';
+      nutXoaDon.className = 'nut-nho nut-xoa-nho';
+      nutXoaDon.textContent = 'Xóa';
+      nutXoaDon.addEventListener('click', () => {
+        if (!window.confirm(`Xóa đơn "${don.tieu_de}" khỏi Numi? Thao tác này không hoàn tác được.`)) {
+          return;
+        }
+        thucHienThaoTacNumiUI('xoa-don', don.id, cumPhai, 'Đã xóa đơn trên Numi.');
+      });
+
+      cumPhai.append(nhanTt, nutChinhDon, nutXoaDon);
+      dong.append(trai, cumPhai);
       khung.append(dong);
     }
   }
@@ -585,7 +621,7 @@ function veBoLocGopY() {
 }
 
 function layGopYDaLoc() {
-  const tatCa = trangThai.duLieu.gop_y || [];
+  const tatCa = layTatCaGopY();
   if (trangThai.boLoc === 'tat_ca') return tatCa;
   if (trangThai.boLoc === 'cho_xem') {
     return tatCa.filter((item) => item.trang_thai !== 'xong');
@@ -608,6 +644,7 @@ function veDanhSachGopY() {
   }
 
   for (const gopY of dsHienThi) {
+    const laGopYNumi = gopY.nguon_du_lieu === 'numi';
     const duAn = banDoDuAn.get(gopY.project_id) || {
       ten: gopY.project_id,
       mau: '#73726c',
@@ -617,7 +654,7 @@ function veDanhSachGopY() {
     dong.className = `dong-gop-y${gopY.trang_thai === 'xong' ? ' da-xong' : ''}`;
     dong.style.setProperty('--mau-du-an', duAn.mau);
 
-    // Hàng đầu: nhãn dự án + thời gian
+    // Hàng đầu: nhãn dự án + thời gian (+ nguồn khách nếu từ hộp thư Numi)
     const dauDong = document.createElement('div');
     dauDong.className = 'dau-dong-gop-y';
 
@@ -634,10 +671,20 @@ function veDanhSachGopY() {
 
     const thoiGian = document.createElement('time');
     thoiGian.className = 'thoi-gian-gop-y';
-    thoiGian.dateTime = gopY.created_at;
-    thoiGian.textContent = dinhDangThoiGianGopY(gopY.created_at);
+    if (laGopYNumi) {
+      thoiGian.textContent = gopY.thoi_gian_hien_thi || '';
+    } else {
+      thoiGian.dateTime = gopY.created_at;
+      thoiGian.textContent = dinhDangThoiGianGopY(gopY.created_at);
+    }
 
     trai.append(nhanDuAn, thoiGian);
+    if (laGopYNumi && gopY.nguon_khach) {
+      const nguonEl = document.createElement('span');
+      nguonEl.className = 'nguon-khach';
+      nguonEl.textContent = `· ${gopY.nguon_khach}`;
+      trai.append(nguonEl);
+    }
     dauDong.append(trai);
 
     // Nội dung góp ý (căn đều text-align: justify)
@@ -645,7 +692,7 @@ function veDanhSachGopY() {
     noiDung.className = 'noi-dung-gop-y';
     noiDung.textContent = gopY.noi_dung;
 
-    // Chân dòng: liên hệ (nếu có) + nút gạt nhanh trạng thái
+    // Chân dòng: liên hệ (nếu có) + nút thao tác trạng thái
     const chanDong = document.createElement('div');
     chanDong.className = 'chan-dong-gop-y';
 
@@ -656,25 +703,91 @@ function veDanhSachGopY() {
       chanDong.append(lienHe);
     }
 
-    const nhomTrangThai = document.createElement('div');
-    nhomTrangThai.className = 'nhom-trang-thai';
-    nhomTrangThai.setAttribute('role', 'group');
-    nhomTrangThai.setAttribute('aria-label', 'Trạng thái góp ý');
+    if (laGopYNumi) {
+      const nhomHanhDong = document.createElement('div');
+      nhomHanhDong.className = 'nhom-hanh-dong-gop-y';
 
-    for (const tt of NHAN_TRANG_THAI) {
-      const nut = document.createElement('button');
-      nut.type = 'button';
-      nut.className = `nut-trang-thai${gopY.trang_thai === tt.ma ? ' dang-bat' : ''}`;
-      nut.textContent = tt.nhan;
-      nut.setAttribute('aria-pressed', String(gopY.trang_thai === tt.ma));
+      const nutFix = document.createElement('button');
+      nutFix.type = 'button';
+      nutFix.className = `nut-nho${gopY.da_fix ? '' : ' nut-mo-don'}`;
+      nutFix.textContent = gopY.da_fix ? 'Mở lại' : 'Đã fix';
+      nutFix.addEventListener('click', () =>
+        thucHienThaoTacNumiUI(
+          gopY.da_fix ? 'bo-fix' : 'fix',
+          gopY.id,
+          nhomHanhDong,
+          gopY.da_fix ? 'Đã mở lại góp ý trên Numi.' : 'Đã đánh dấu xong trên Numi.'
+        )
+      );
 
-      nut.addEventListener('click', () => doiTrangThaiGopY(gopY, tt.ma, nhomTrangThai));
-      nhomTrangThai.append(nut);
+      const nutXoa = document.createElement('button');
+      nutXoa.type = 'button';
+      nutXoa.className = 'nut-nho nut-xoa-nho';
+      nutXoa.textContent = 'Xóa';
+      nutXoa.addEventListener('click', () => {
+        if (!window.confirm('Xóa góp ý này khỏi Numi?')) return;
+        thucHienThaoTacNumiUI('xoa', gopY.id, nhomHanhDong, 'Đã xóa góp ý trên Numi.');
+      });
+
+      nhomHanhDong.append(nutFix, nutXoa);
+      chanDong.append(nhomHanhDong);
+    } else {
+      const nhomTrangThai = document.createElement('div');
+      nhomTrangThai.className = 'nhom-trang-thai';
+      nhomTrangThai.setAttribute('role', 'group');
+      nhomTrangThai.setAttribute('aria-label', 'Trạng thái góp ý');
+
+      for (const tt of NHAN_TRANG_THAI) {
+        const nut = document.createElement('button');
+        nut.type = 'button';
+        nut.className = `nut-trang-thai${gopY.trang_thai === tt.ma ? ' dang-bat' : ''}`;
+        nut.textContent = tt.nhan;
+        nut.setAttribute('aria-pressed', String(gopY.trang_thai === tt.ma));
+
+        nut.addEventListener('click', () => doiTrangThaiGopY(gopY, tt.ma, nhomTrangThai));
+        nhomTrangThai.append(nut);
+      }
+
+      chanDong.append(nhomTrangThai);
     }
 
-    chanDong.append(nhomTrangThai);
     dong.append(dauDong, noiDung, chanDong);
     phanTu.danhSachGopY.append(dong);
+  }
+}
+
+async function thucHienThaoTacNumiUI(hanhDong, id, vungNut, thongBaoThanhCong) {
+  const cacNut = vungNut.querySelectorAll('button');
+  cacNut.forEach((n) => {
+    n.disabled = true;
+  });
+
+  try {
+    const { ok, status, duLieu } = await goiApi('/api/numi/thao-tac', {
+      method: 'POST',
+      body: { hanh_dong: hanhDong, id },
+    });
+
+    if (status === 401) {
+      hienManKhoa('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      return;
+    }
+
+    if (!ok || !duLieu.ok) {
+      hienThongBao(duLieu.error || 'Thao tác trên Numi chưa thành công.');
+      return;
+    }
+
+    trangThai.duLieu.don_numi = duLieu.don_numi;
+    trangThai.duLieu.gop_y_numi = duLieu.gop_y_numi;
+    veToanBoGiaoDien();
+    hienThongBao(thongBaoThanhCong);
+  } catch {
+    hienThongBao('Lỗi kết nối khi đồng bộ thao tác sang Numi.');
+  } finally {
+    cacNut.forEach((n) => {
+      n.disabled = false;
+    });
   }
 }
 

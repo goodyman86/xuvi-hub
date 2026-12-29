@@ -694,6 +694,73 @@ input:focus-visible {
   color: light-dark(#5b3fd6, #b7a4ff);
 }
 
+.thao-tac-don-hang {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.nut-nho {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--vien);
+  background-color: var(--nen-the);
+  color: var(--chu-chinh);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.nut-nho:hover {
+  background-color: var(--nen-hover);
+  border-color: var(--vien-dam);
+}
+
+.nut-nho:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.nut-nho.nut-mo-don {
+  border-color: color-mix(in srgb, #7c5cfa 55%, var(--vien));
+  color: light-dark(#5b3fd6, #b7a4ff);
+}
+
+.nut-nho.nut-mo-don:hover {
+  border-color: #7c5cfa;
+  background-color: color-mix(in srgb, #7c5cfa 10%, var(--nen-the));
+}
+
+.nut-nho.nut-xoa-nho {
+  color: var(--loi);
+  border-color: color-mix(in srgb, var(--loi) 35%, var(--vien));
+}
+
+.nut-nho.nut-xoa-nho:hover {
+  border-color: var(--loi);
+  background-color: color-mix(in srgb, var(--loi) 8%, var(--nen-the));
+}
+
+.nguon-khach {
+  font-size: 0.76rem;
+  color: var(--chu-mo);
+}
+
+.nhom-hanh-dong-gop-y {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
 .thong-bao-don-numi {
   padding: 16px;
   font-size: 0.88rem;

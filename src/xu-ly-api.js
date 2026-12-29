@@ -5,7 +5,7 @@ import {
   tangLuotXem,
   themGopY,
 } from './co-so-du-lieu.js';
-import { layThongTinDonNumi, taoUrlXemDayDuNumi } from './don-numi.js';
+import { layDuLieuNumi, taoUrlXemDayDuNumi, thucHienThaoTacNumi } from './don-numi.js';
 import {
   CORS_HEADERS,
   kiemTraQuyenAdmin,
@@ -179,16 +179,43 @@ export default {
         });
       }
 
+      // POST /api/numi/thao-tac { hanh_dong, id } — đồng bộ xử lý đơn & góp ý 2 chiều với Numi
+      if (duongDan === '/api/numi/thao-tac' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const body = await docJsonAnToan(request);
+        const hanhDong = typeof body?.hanh_dong === 'string' ? body.hanh_dong.trim() : '';
+        const id = Number.parseInt(String(body?.id ?? ''), 10);
+
+        const ketQua = await thucHienThaoTacNumi(env, { hanhDong, id });
+        if (!ketQua.ok) {
+          return phanHoiJson({ ok: false, error: ketQua.error }, ketQua.status || 400);
+        }
+
+        return phanHoiJson(
+          { ok: true, don_numi: ketQua.don_numi, gop_y_numi: ketQua.gop_y_numi },
+          200
+        );
+      }
+
       // GET /api/tong-hop (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
       if (duongDan === '/api/tong-hop' && phuongThuc === 'GET') {
         const loiXacThuc = await kiemTraQuyenAdmin(request, env);
         if (loiXacThuc) return loiXacThuc;
 
-        const [tongHop, donNumi] = await Promise.all([
+        const [tongHop, duLieuNumi] = await Promise.all([
           layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
-          layThongTinDonNumi(env),
+          layDuLieuNumi(env),
         ]);
-        return phanHoiJson({ ...tongHop, don_numi: donNumi }, 200);
+        return phanHoiJson(
+          {
+            ...tongHop,
+            don_numi: duLieuNumi.don_numi,
+            gop_y_numi: duLieuNumi.gop_y_numi,
+          },
+          200
+        );
       }
 
       // PATCH /api/gop-y/:id (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)

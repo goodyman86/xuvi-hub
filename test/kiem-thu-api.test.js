@@ -1,6 +1,10 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { phanTichDonTuHtmlNumi } from '../src/don-numi.js';
+import {
+  phanTichDonTuHtmlNumi,
+  phanTichGopYTuHtmlNumi,
+  thucHienThaoTacNumi,
+} from '../src/don-numi.js';
 
 const MAT_KHAU_TEST = 'mat-khau-kiem-thu-xuvi';
 
@@ -250,5 +254,69 @@ describe('API XuVi Hub', () => {
       'https://numi.goodyman86-a14.workers.dev/api/admin-bypass?key=khoa-bypass-numi-test'
     );
     expect(resDaDn.headers.get('Referrer-Policy')).toBe('no-referrer');
+  });
+
+  it('phân tích đúng góp ý Numi và gửi thao tác 2 chiều đúng định dạng Numi', async () => {
+    const htmlGopY = `
+      <div class="mo">Đơn mở bản đầy đủ: <b>0</b> đơn đã hoàn thành.</div>
+      <article class="">
+        <small>09:10 29/12/2026</small> <small class="nd">người thật · iPhone</small>
+        <p>Dòng 1<br>Dòng 2 rất hay</p>
+        <small>Liên hệ: minh@example.com</small>
+        <span class="nut-gop-y">
+          <button name="fix" value="41" class="nut-fix">○ Đã fix</button>
+          <button name="xoa" value="41">Xoá</button>
+        </span>
+      </article>
+      <article class="da-fix">
+        <small>20:00 28/12/2026</small> <small class="nd">người thật</small>
+        <p>Góp ý cũ đã xử lý</p>
+        <small>Liên hệ: không để lại</small>
+        <span class="nut-gop-y">
+          <button name="bo-fix" value="40" class="nut-fix xong">✓ Đã fix</button>
+          <button name="xoa" value="40">Xoá</button>
+        </span>
+      </article>
+    `;
+
+    const kqGopY = phanTichGopYTuHtmlNumi(htmlGopY);
+    expect(kqGopY.chua_fix).toBe(1);
+    expect(kqGopY.da_fix).toBe(1);
+    expect(kqGopY.danh_sach).toHaveLength(2);
+    expect(kqGopY.danh_sach[0].noi_dung).toBe('Dòng 1\nDòng 2 rất hay');
+    expect(kqGopY.danh_sach[0].lien_he).toBe('minh@example.com');
+    expect(kqGopY.danh_sach[1].lien_he).toBe('');
+    expect(kqGopY.danh_sach[1].da_fix).toBe(true);
+
+    // Chưa đăng nhập gọi POST /api/numi/thao-tac -> 401
+    const res401 = await exports.default.fetch('http://example.com/api/numi/thao-tac', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hanh_dong: 'mo-don', id: 10 }),
+    });
+    expect(res401.status).toBe(401);
+
+    // Giả lập fetch tới Numi để kiểm tra đúng Cookie HMAC, Origin và FormData (gồm khoa-xoa khi xoa-don)
+    const cacLanGoi = [];
+    const mockFetch = async (url, opts) => {
+      cacLanGoi.push({ url, method: opts.method, headers: opts.headers, body: opts.body });
+      if (opts.method === 'POST') {
+        return new Response(null, { status: 303, headers: { Location: '/api/hop-thu' } });
+      }
+      return new Response(htmlGopY, { status: 200, headers: { 'Content-Type': 'text/html' } });
+    };
+
+    const ketQuaXoaDon = await thucHienThaoTacNumi(
+      { NUMI_ADMIN_KEY: 'khoa-numi-bi-mat', NUMI_ORIGIN: 'https://numi.goodyman86-a14.workers.dev' },
+      { hanhDong: 'xoa-don', id: 99 },
+      mockFetch
+    );
+    expect(ketQuaXoaDon.ok).toBe(true);
+    expect(cacLanGoi).toHaveLength(2);
+    expect(cacLanGoi[0].method).toBe('POST');
+    expect(cacLanGoi[0].headers.Origin).toBe('https://numi.goodyman86-a14.workers.dev');
+    expect(cacLanGoi[0].headers.Cookie).toMatch(/^numi_ht=\d+\.[0-9a-f]{64}$/);
+    expect(cacLanGoi[0].body.get('xoa-don')).toBe('99');
+    expect(cacLanGoi[0].body.get('khoa-xoa')).toBe('khoa-numi-bi-mat');
   });
 });
