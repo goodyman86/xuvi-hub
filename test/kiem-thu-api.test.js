@@ -327,7 +327,6 @@ describe('API XuVi Hub', () => {
     const htmlDayDu = `
       <p class="mo">Người truy cập: <b>7</b> đang xem, <b>5.259</b> lượt ghé thăm tất cả.<br><small>Chỉ bạn thấy số này.</small></p>
       <div class="mo">Cloudflare Web Analytics<table><tr><td></td><th>Visits</th><th>Page views</th></tr><tr><td>Hôm nay</td><td><b>159</b></td><td><b>359</b></td></tr><tr><td>7 ngày qua</td><td><b>17.877</b></td><td><b>52.762</b></td></tr><tr><td>30 ngày qua</td><td><b>17.410</b></td><td><b>52.240</b></td></tr></table><small>Ghi chú</small></div>
-      <p class="mo">Khung cà phê: <b>0</b> lượt mở hôm nay, <b>106</b> lượt tất cả, đếm từ 25/12/2026.<br><small>Không tính máy này.</small></p>
       <div class="mo">Nút "Xem bản đầy đủ", đếm từ 25/12/2026<table><tr><th>Mục</th><th>Thấy nút</th><th>Đã mở</th><th>Tỉ lệ</th></tr><tr><td>Chỉ tay</td><td>65</td><td><b>65</b></td><td>100%</td></tr><tr><td>Tử vi</td><td>725</td><td><b>605</b></td><td>83%</td></tr><tr><td>Bài tây</td><td>12</td><td><b>5</b></td><td>42%</td></tr><tr><td>Nốt ruồi</td><td>0</td><td><b>0</b></td><td></td></tr></table><small>Ghi chú</small></div>
       <div class="mo">Đơn mở bản đầy đủ: <b>1</b> đơn đã hoàn thành.
         <p><small>Kết quả tra "<b>281226 053</b>" (1 đơn):</small></p>
@@ -339,7 +338,6 @@ describe('API XuVi Hub', () => {
     expect(tk.nguoi_truy_cap).toEqual({ dang_xem: 7, tong_ghe_tham: 5259 });
     expect(tk.web_analytics.dong).toHaveLength(3);
     expect(tk.web_analytics.dong[0]).toEqual({ nhan: 'Hôm nay', visits: 159, page_views: 359 });
-    expect(tk.khung_ca_phe).toEqual({ hom_nay: 0, tong: 106, tu_ngay: '25/12/2026' });
     expect(tk.xem_du.tu_ngay).toBe('25/12/2026');
     expect(tk.xem_du.danh_sach).toHaveLength(4);
     expect(tk.xem_du.danh_sach[2]).toEqual({ muc: 'Bài tây', thay_nut: 12, da_mo: 5, ti_le: 42 });

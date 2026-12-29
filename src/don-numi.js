@@ -273,20 +273,7 @@ export function phanTichThongKeTuHtmlNumi(html) {
     }
   }
 
-  // 3. Khung cà phê
-  let khungCaPhe = null;
-  const khopCaPhe = chuoi.match(
-    /Khung cà phê:\s*<b>([^<]+)<\/b>\s*lượt mở hôm nay,\s*<b>([^<]+)<\/b>\s*lượt tất cả(?:,\s*đếm từ\s*([0-9/]+))?/i
-  );
-  if (khopCaPhe) {
-    khungCaPhe = {
-      hom_nay: docSoVn(khopCaPhe[1]),
-      tong: docSoVn(khopCaPhe[2]),
-      tu_ngay: khopCaPhe[3] ? khopCaPhe[3].trim() : '',
-    };
-  }
-
-  // 4. Bảng Nút "Xem bản đầy đủ"
+  // 3. Bảng Nút "Xem bản đầy đủ"
   let xemDu = null;
   const khopXemDu = chuoi.match(
     /<div class="mo">Nút "Xem bản đầy đủ"([^<]*)<table>([\s\S]*?)<\/table>/i
@@ -321,7 +308,6 @@ export function phanTichThongKeTuHtmlNumi(html) {
   return {
     nguoi_truy_cap: nguoiTruyCap,
     web_analytics: webAnalytics,
-    khung_ca_phe: khungCaPhe,
     xem_du: xemDu,
   };
 }
@@ -352,7 +338,6 @@ export async function layDuLieuNumi(env, fetchImpl = fetch) {
   const macDinhThongKe = {
     nguoi_truy_cap: null,
     web_analytics: null,
-    khung_ca_phe: null,
     xem_du: null,
   };
 

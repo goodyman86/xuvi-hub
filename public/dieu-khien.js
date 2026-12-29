@@ -480,14 +480,13 @@ function veKhuThongKeNumi() {
   const {
     nguoi_truy_cap: truyCap,
     web_analytics: wa,
-    khung_ca_phe: caPhe,
     xem_du: xemDu,
   } = thongKe;
 
-  if (!truyCap && !wa && !caPhe && !xemDu) return;
+  if (!truyCap && !wa && !xemDu) return;
 
-  // Hàng 3 thẻ: Người truy cập, Cloudflare Web Analytics, Khung cà phê
-  if (truyCap || wa || caPhe) {
+  // Hàng 2 thẻ: Người truy cập, Cloudflare Web Analytics
+  if (truyCap || wa) {
     const luoi = document.createElement('div');
     luoi.className = 'luoi-thong-ke-numi';
 
@@ -576,42 +575,6 @@ function veKhuThongKeNumi() {
         the.append(ghiChu);
       }
 
-      luoi.append(the);
-    }
-
-    if (caPhe) {
-      const the = document.createElement('article');
-      the.className = 'the-thong-ke-numi';
-
-      const tieuDe = document.createElement('div');
-      tieuDe.className = 'tieu-de-the-numi';
-      tieuDe.textContent = 'Khung cà phê';
-
-      const chiSo = document.createElement('div');
-      chiSo.className = 'chi-so-the-numi';
-
-      const soNay = document.createElement('strong');
-      soNay.textContent = dinhDangSo.format(caPhe.hom_nay || 0);
-      const nhanNay = document.createElement('span');
-      nhanNay.textContent = 'lượt mở hôm nay';
-      chiSo.append(soNay, nhanNay);
-
-      const dongPhu = document.createElement('div');
-      dongPhu.className = 'dong-phu-numi';
-      const soTong = document.createElement('strong');
-      soTong.textContent = dinhDangSo.format(caPhe.tong || 0);
-      dongPhu.append(
-        soTong,
-        document.createTextNode(
-          ` lượt tất cả${caPhe.tu_ngay ? `, đếm từ ${caPhe.tu_ngay}` : ''}`
-        )
-      );
-
-      const ghiChu = document.createElement('p');
-      ghiChu.className = 'ghi-chu-the-numi';
-      ghiChu.textContent = 'Không tính máy chủ web. Ai đã chuyển tiền xem trong ứng dụng ngân hàng.';
-
-      the.append(tieuDe, chiSo, dongPhu, ghiChu);
       luoi.append(the);
     }
 
