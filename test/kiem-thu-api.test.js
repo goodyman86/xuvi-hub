@@ -1,8 +1,11 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { capNhatVaSoSanhXemDuNumi } from '../src/co-so-du-lieu.js';
 import {
   phanTichDonTuHtmlNumi,
   phanTichGopYTuHtmlNumi,
+  phanTichKetQuaTraDonNumi,
+  phanTichThongKeTuHtmlNumi,
   thucHienThaoTacNumi,
 } from '../src/don-numi.js';
 
@@ -318,5 +321,52 @@ describe('API XuVi Hub', () => {
     expect(cacLanGoi[0].headers.Cookie).toMatch(/^numi_ht=\d+\.[0-9a-f]{64}$/);
     expect(cacLanGoi[0].body.get('xoa-don')).toBe('99');
     expect(cacLanGoi[0].body.get('khoa-xoa')).toBe('khoa-numi-bi-mat');
+  });
+
+  it('phân tích đúng thống kê Numi, kết quả tra đơn và tính tăng/giảm so với hôm qua', async () => {
+    const htmlDayDu = `
+      <p class="mo">Người truy cập: <b>7</b> đang xem, <b>5.259</b> lượt ghé thăm tất cả.<br><small>Chỉ bạn thấy số này.</small></p>
+      <div class="mo">Cloudflare Web Analytics<table><tr><td></td><th>Visits</th><th>Page views</th></tr><tr><td>Hôm nay</td><td><b>159</b></td><td><b>359</b></td></tr><tr><td>7 ngày qua</td><td><b>17.877</b></td><td><b>52.762</b></td></tr><tr><td>30 ngày qua</td><td><b>17.410</b></td><td><b>52.240</b></td></tr></table><small>Ghi chú</small></div>
+      <p class="mo">Khung cà phê: <b>0</b> lượt mở hôm nay, <b>106</b> lượt tất cả, đếm từ 25/12/2026.<br><small>Không tính máy này.</small></p>
+      <div class="mo">Nút "Xem bản đầy đủ", đếm từ 25/12/2026<table><tr><th>Mục</th><th>Thấy nút</th><th>Đã mở</th><th>Tỉ lệ</th></tr><tr><td>Chỉ tay</td><td>65</td><td><b>65</b></td><td>100%</td></tr><tr><td>Tử vi</td><td>725</td><td><b>605</b></td><td>83%</td></tr><tr><td>Nốt ruồi</td><td>0</td><td><b>0</b></td><td></td></tr></table><small>Ghi chú</small></div>
+      <div class="mo">Đơn mở bản đầy đủ: <b>1</b> đơn đã hoàn thành.
+        <p><small>Kết quả tra "<b>281226 053</b>" (1 đơn):</small></p>
+        <table><tr><td><b>NCF 281226 053</b> <code>AAAA BBBB CCCC</code><br><small>49.000đ, 20:00 28/12/2026, đã mở 20:02 28/12/2026</small></td><td><button name="khoa-don" value="53">Khóa lại</button></td></tr></table>
+      </div>
+    `;
+
+    const tk = phanTichThongKeTuHtmlNumi(htmlDayDu);
+    expect(tk.nguoi_truy_cap).toEqual({ dang_xem: 7, tong_ghe_tham: 5259 });
+    expect(tk.web_analytics.dong).toHaveLength(3);
+    expect(tk.web_analytics.dong[0]).toEqual({ nhan: 'Hôm nay', visits: 159, page_views: 359 });
+    expect(tk.khung_ca_phe).toEqual({ hom_nay: 0, tong: 106, tu_ngay: '25/12/2026' });
+    expect(tk.xem_du.tu_ngay).toBe('25/12/2026');
+    expect(tk.xem_du.danh_sach).toHaveLength(3);
+    expect(tk.xem_du.danh_sach[2].ti_le).toBeNull();
+
+    const kqTra = phanTichKetQuaTraDonNumi(htmlDayDu);
+    expect(kqTra).toHaveLength(1);
+    expect(kqTra[0].id).toBe(53);
+    expect(kqTra[0].tieu_de).toBe('NCF 281226 053');
+
+    // Lưu mốc hôm qua (2026-12-28)
+    await capNhatVaSoSanhXemDuNumi(
+      env.DB,
+      {
+        tu_ngay: '25/12/2026',
+        danh_sach: [
+          { muc: 'Chỉ tay', thay_nut: 60, da_mo: 57, ti_le: 95 },
+          { muc: 'Tử vi', thay_nut: 700, da_mo: 595, ti_le: 85 },
+        ],
+      },
+      '2026-12-28'
+    );
+
+    // So sánh ngày hôm nay (2026-12-29) với hôm qua (2026-12-28)
+    const sauSoSanh = await capNhatVaSoSanhXemDuNumi(env.DB, tk.xem_du, '2026-12-29');
+    expect(sauSoSanh.ngay_so_sanh).toBe('2026-12-28');
+    expect(sauSoSanh.danh_sach[0].chenh_ti_le).toBe(5); // 100 - 95 = +5% (tăng)
+    expect(sauSoSanh.danh_sach[0].chenh_da_mo).toBe(8); // 65 - 57 = +8
+    expect(sauSoSanh.danh_sach[1].chenh_ti_le).toBe(-2); // 83 - 85 = -2% (giảm)
   });
 });

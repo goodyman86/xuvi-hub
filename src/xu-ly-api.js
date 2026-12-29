@@ -1,11 +1,17 @@
 import { DANH_SACH_DU_AN, TRANG_THAI_GOP_Y, timDuAnTheoId } from './cau-hinh-du-an.js';
 import {
   capNhatTrangThaiGopY,
+  capNhatVaSoSanhXemDuNumi,
   layDuLieuTongHop,
   tangLuotXem,
   themGopY,
 } from './co-so-du-lieu.js';
-import { layDuLieuNumi, taoUrlXemDayDuNumi, thucHienThaoTacNumi } from './don-numi.js';
+import {
+  layDuLieuNumi,
+  taoUrlXemDayDuNumi,
+  thucHienThaoTacNumi,
+  traDonNumi,
+} from './don-numi.js';
 import {
   CORS_HEADERS,
   kiemTraQuyenAdmin,
@@ -179,6 +185,23 @@ export default {
         });
       }
 
+      // GET /api/numi/tra-don?tim=... — tra đơn NCF hoặc mã 12 ký tự trực tiếp trên Numi
+      if (duongDan === '/api/numi/tra-don' && phuongThuc === 'GET') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const tuKhoa = url.searchParams.get('tim') || '';
+        const ketQua = await traDonNumi(env, tuKhoa);
+        if (!ketQua.ok) {
+          return phanHoiJson({ ok: false, error: ketQua.error }, ketQua.status || 400);
+        }
+
+        return phanHoiJson(
+          { ok: true, tim: ketQua.tim, danh_sach: ketQua.danh_sach },
+          200
+        );
+      }
+
       // POST /api/numi/thao-tac { hanh_dong, id } — đồng bộ xử lý đơn & góp ý 2 chiều với Numi
       if (duongDan === '/api/numi/thao-tac' && phuongThuc === 'POST') {
         const loiXacThuc = await kiemTraQuyenAdmin(request, env);
@@ -193,8 +216,21 @@ export default {
           return phanHoiJson({ ok: false, error: ketQua.error }, ketQua.status || 400);
         }
 
+        let thongKeNumi = ketQua.thong_ke_numi || null;
+        if (thongKeNumi?.xem_du) {
+          thongKeNumi = {
+            ...thongKeNumi,
+            xem_du: await capNhatVaSoSanhXemDuNumi(env.DB, thongKeNumi.xem_du),
+          };
+        }
+
         return phanHoiJson(
-          { ok: true, don_numi: ketQua.don_numi, gop_y_numi: ketQua.gop_y_numi },
+          {
+            ok: true,
+            don_numi: ketQua.don_numi,
+            gop_y_numi: ketQua.gop_y_numi,
+            thong_ke_numi: thongKeNumi,
+          },
           200
         );
       }
@@ -208,11 +244,25 @@ export default {
           layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
           layDuLieuNumi(env),
         ]);
+
+        let thongKeNumi = duLieuNumi.thong_ke_numi || null;
+        if (thongKeNumi?.xem_du) {
+          thongKeNumi = {
+            ...thongKeNumi,
+            xem_du: await capNhatVaSoSanhXemDuNumi(
+              env.DB,
+              thongKeNumi.xem_du,
+              tongHop.hom_nay
+            ),
+          };
+        }
+
         return phanHoiJson(
           {
             ...tongHop,
             don_numi: duLieuNumi.don_numi,
             gop_y_numi: duLieuNumi.gop_y_numi,
+            thong_ke_numi: thongKeNumi,
           },
           200
         );

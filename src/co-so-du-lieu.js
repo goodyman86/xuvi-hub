@@ -179,3 +179,124 @@ export async function layDuLieuTongHop(db, danhSachDuAn, mocThoiGian = new Date(
     gop_y: kqGopY.results || [],
   };
 }
+
+/**
+ * Lưu bản chụp (snapshot) hôm nay cho bảng "Xem bản đầy đủ" của Numi
+ * và đối chiếu với bản chụp ngày hôm qua (hoặc ngày gần nhất trước hôm nay) để tính tăng/giảm.
+ * Tự đảm bảo bảng tồn tại để không lỗi nếu chưa chạy migration mới trên remote.
+ * @param {D1Database} db
+ * @param {{ tu_ngay: string, danh_sach: Array<{ muc: string, thay_nut: number, da_mo: number, ti_le: number | null }> } | null} xemDu
+ * @param {string} [homNay]
+ */
+export async function capNhatVaSoSanhXemDuNumi(db, xemDu, homNay = dinhDangNgayVN()) {
+  if (!xemDu || !Array.isArray(xemDu.danh_sach) || xemDu.danh_sach.length === 0) {
+    return xemDu;
+  }
+
+  try {
+    await db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS lich_su_xem_du_numi (
+          ngay TEXT NOT NULL,
+          muc TEXT NOT NULL,
+          thay_nut INTEGER NOT NULL DEFAULT 0,
+          da_mo INTEGER NOT NULL DEFAULT 0,
+          ti_le INTEGER,
+          PRIMARY KEY (ngay, muc)
+        )`
+      )
+      .run();
+
+    // Lưu / cập nhật bản chụp của ngày hôm nay
+    const lenhGhi = xemDu.danh_sach.map((dong) =>
+      db
+        .prepare(
+          `INSERT INTO lich_su_xem_du_numi (ngay, muc, thay_nut, da_mo, ti_le)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(ngay, muc)
+           DO UPDATE SET
+             thay_nut = excluded.thay_nut,
+             da_mo = excluded.da_mo,
+             ti_le = excluded.ti_le`
+        )
+        .bind(homNay, dong.muc, dong.thay_nut, dong.da_mo, dong.ti_le)
+    );
+    await db.batch(lenhGhi);
+
+    // Tìm ngày gần nhất trước hôm nay (ưu tiên hôm qua)
+    const mocTruoc = await db
+      .prepare(
+        `SELECT MAX(ngay) AS ngay_truoc
+         FROM lich_su_xem_du_numi
+         WHERE ngay < ?`
+      )
+      .bind(homNay)
+      .first();
+
+    const ngaySoSanh = mocTruoc?.ngay_truoc || null;
+    if (!ngaySoSanh) {
+      return {
+        ...xemDu,
+        ngay_so_sanh: null,
+        danh_sach: xemDu.danh_sach.map((dong) => ({
+          ...dong,
+          chenh_thay_nut: null,
+          chenh_da_mo: null,
+          chenh_ti_le: null,
+        })),
+      };
+    }
+
+    const { results: dsTruoc } = await db
+      .prepare(
+        `SELECT muc, thay_nut, da_mo, ti_le
+         FROM lich_su_xem_du_numi
+         WHERE ngay = ?`
+      )
+      .bind(ngaySoSanh)
+      .all();
+
+    const banDoTruoc = new Map();
+    for (const dong of dsTruoc || []) {
+      banDoTruoc.set(dong.muc, {
+        thay_nut: Number(dong.thay_nut) || 0,
+        da_mo: Number(dong.da_mo) || 0,
+        ti_le: dong.ti_le === null || dong.ti_le === undefined ? null : Number(dong.ti_le),
+      });
+    }
+
+    return {
+      ...xemDu,
+      ngay_so_sanh: ngaySoSanh,
+      danh_sach: xemDu.danh_sach.map((dong) => {
+        const cu = banDoTruoc.get(dong.muc);
+        if (!cu) {
+          return {
+            ...dong,
+            chenh_thay_nut: null,
+            chenh_da_mo: null,
+            chenh_ti_le: null,
+          };
+        }
+        return {
+          ...dong,
+          chenh_thay_nut: dong.thay_nut - cu.thay_nut,
+          chenh_da_mo: dong.da_mo - cu.da_mo,
+          chenh_ti_le:
+            dong.ti_le !== null && cu.ti_le !== null ? dong.ti_le - cu.ti_le : null,
+        };
+      }),
+    };
+  } catch (loi) {
+    console.error(
+      JSON.stringify({
+        message: 'loi_lich_su_xem_du_numi',
+        error: loi instanceof Error ? loi.message : String(loi),
+      })
+    );
+    return {
+      ...xemDu,
+      ngay_so_sanh: null,
+    };
+  }
+}

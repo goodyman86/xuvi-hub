@@ -11,6 +11,10 @@ const trangThai = {
   boLoc: 'tat_ca',
   boLocDonNumi: 'tat_ca',
   ngayGopYMo: new Map(),
+  bangXemDuMo: true,
+  tuKhoaTraDon: '',
+  ketQuaTraDon: null,
+  dangTraDon: false,
   dangTai: false,
   henGioThongBao: null,
 };
@@ -35,6 +39,7 @@ const phanTu = {
   soDuAn: document.getElementById('so-du-an'),
   trangThaiTai: document.getElementById('trang-thai-tai'),
   luoiDuAn: document.getElementById('luoi-du-an'),
+  noiDungThongKeNumi: document.getElementById('noi-dung-thong-ke-numi'),
   noiDungDonNumi: document.getElementById('noi-dung-don-numi'),
   nutNumiQuanTri: document.getElementById('nut-numi-quan-tri'),
   boLocGopY: document.getElementById('bo-loc-gop-y'),
@@ -255,6 +260,7 @@ function veToanBoGiaoDien() {
   phanTu.soDuAn.textContent = dinhDangSo.format(tongQuan.du_an_dang_chay || dsDuAn.length);
 
   veLuoiDuAn();
+  veKhuThongKeNumi();
   veKhuDonNumi();
   veBoLocGopY();
   veDanhSachGopY();
@@ -427,6 +433,361 @@ function veLuoiDuAn() {
   }
 }
 
+function laNgayHomQua(ngayKey, homNayKey) {
+  if (!ngayKey || !homNayKey) return false;
+  const mocNay = Date.parse(`${homNayKey}T00:00:00+07:00`);
+  const mocTruoc = Date.parse(`${ngayKey}T00:00:00+07:00`);
+  if (!Number.isFinite(mocNay) || !Number.isFinite(mocTruoc)) return false;
+  return Math.round((mocNay - mocTruoc) / 86400000) === 1;
+}
+
+function taoNhanXuHuong(chenh, donVi = '', tenMoc = 'hôm qua') {
+  if (typeof chenh !== 'number' || !Number.isFinite(chenh)) return null;
+
+  const span = document.createElement('span');
+  if (chenh > 0) {
+    span.className = 'xu-huong tang';
+    span.textContent = `▲ +${dinhDangSo.format(chenh)}${donVi}`;
+    span.title = `Tăng ${dinhDangSo.format(chenh)}${donVi} so với ${tenMoc}`;
+    span.setAttribute('aria-label', span.title);
+    return span;
+  }
+  if (chenh < 0) {
+    span.className = 'xu-huong giam';
+    span.textContent = `▼ ${dinhDangSo.format(Math.abs(chenh))}${donVi}`;
+    span.title = `Giảm ${dinhDangSo.format(Math.abs(chenh))}${donVi} so với ${tenMoc}`;
+    span.setAttribute('aria-label', span.title);
+    return span;
+  }
+  span.className = 'xu-huong giu-nguyen';
+  span.textContent = `• 0${donVi}`;
+  span.title = `Không đổi so với ${tenMoc}`;
+  span.setAttribute('aria-label', span.title);
+  return span;
+}
+
+function veKhuThongKeNumi() {
+  if (!phanTu.noiDungThongKeNumi) return;
+  phanTu.noiDungThongKeNumi.textContent = '';
+
+  const donNumi = trangThai.duLieu.don_numi;
+  const thongKe = trangThai.duLieu.thong_ke_numi;
+  if (!donNumi || donNumi.loi || !thongKe) return;
+
+  const {
+    nguoi_truy_cap: truyCap,
+    web_analytics: wa,
+    khung_ca_phe: caPhe,
+    xem_du: xemDu,
+  } = thongKe;
+
+  if (!truyCap && !wa && !caPhe && !xemDu) return;
+
+  // Hàng 3 thẻ: Người truy cập, Cloudflare Web Analytics, Khung cà phê
+  if (truyCap || wa || caPhe) {
+    const luoi = document.createElement('div');
+    luoi.className = 'luoi-thong-ke-numi';
+
+    if (truyCap) {
+      const the = document.createElement('article');
+      the.className = 'the-thong-ke-numi';
+
+      const tieuDe = document.createElement('div');
+      tieuDe.className = 'tieu-de-the-numi';
+      tieuDe.textContent = 'Người truy cập';
+
+      const chiSo = document.createElement('div');
+      chiSo.className = 'chi-so-the-numi';
+
+      const soChinh = document.createElement('strong');
+      soChinh.textContent = dinhDangSo.format(truyCap.dang_xem || 0);
+      const nhanChinh = document.createElement('span');
+      nhanChinh.textContent = 'đang xem';
+      chiSo.append(soChinh, nhanChinh);
+
+      const dongPhu = document.createElement('div');
+      dongPhu.className = 'dong-phu-numi';
+      const soTong = document.createElement('strong');
+      soTong.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
+      dongPhu.append(soTong, document.createTextNode(' lượt ghé thăm tất cả'));
+
+      const ghiChu = document.createElement('p');
+      ghiChu.className = 'ghi-chu-the-numi';
+      ghiChu.textContent = 'Một lượt được tính khi khách ở lại đủ 2 phút.';
+
+      the.append(tieuDe, chiSo, dongPhu, ghiChu);
+      luoi.append(the);
+    }
+
+    if (wa) {
+      const the = document.createElement('article');
+      the.className = 'the-thong-ke-numi the-wa-numi';
+
+      const tieuDe = document.createElement('div');
+      tieuDe.className = 'tieu-de-the-numi';
+      tieuDe.textContent = 'Cloudflare Web Analytics';
+
+      the.append(tieuDe);
+
+      if (wa.loi) {
+        const loi = document.createElement('p');
+        loi.className = 'ghi-chu-the-numi';
+        loi.textContent = wa.loi;
+        the.append(loi);
+      } else if (wa.dong && wa.dong.length > 0) {
+        const bang = document.createElement('table');
+        bang.className = 'bang-nho-numi';
+
+        const thead = document.createElement('thead');
+        const trHead = document.createElement('tr');
+        for (const tenCot of ['', 'Visits', 'Page views']) {
+          const th = document.createElement('th');
+          th.scope = 'col';
+          th.textContent = tenCot;
+          trHead.append(th);
+        }
+        thead.append(trHead);
+
+        const tbody = document.createElement('tbody');
+        for (const d of wa.dong) {
+          const tr = document.createElement('tr');
+          const tdNhan = document.createElement('td');
+          tdNhan.textContent = d.nhan;
+
+          const tdV = document.createElement('td');
+          tdV.textContent = d.visits === null ? '—' : dinhDangSo.format(d.visits);
+
+          const tdPv = document.createElement('td');
+          tdPv.textContent = d.page_views === null ? '—' : dinhDangSo.format(d.page_views);
+
+          tr.append(tdNhan, tdV, tdPv);
+          tbody.append(tr);
+        }
+
+        bang.append(thead, tbody);
+        the.append(bang);
+
+        const ghiChu = document.createElement('p');
+        ghiChu.className = 'ghi-chu-the-numi';
+        ghiChu.textContent = 'Ước tính từ mẫu Cloudflare, cập nhật 5 phút một lần.';
+        the.append(ghiChu);
+      }
+
+      luoi.append(the);
+    }
+
+    if (caPhe) {
+      const the = document.createElement('article');
+      the.className = 'the-thong-ke-numi';
+
+      const tieuDe = document.createElement('div');
+      tieuDe.className = 'tieu-de-the-numi';
+      tieuDe.textContent = 'Khung cà phê';
+
+      const chiSo = document.createElement('div');
+      chiSo.className = 'chi-so-the-numi';
+
+      const soNay = document.createElement('strong');
+      soNay.textContent = dinhDangSo.format(caPhe.hom_nay || 0);
+      const nhanNay = document.createElement('span');
+      nhanNay.textContent = 'lượt mở hôm nay';
+      chiSo.append(soNay, nhanNay);
+
+      const dongPhu = document.createElement('div');
+      dongPhu.className = 'dong-phu-numi';
+      const soTong = document.createElement('strong');
+      soTong.textContent = dinhDangSo.format(caPhe.tong || 0);
+      dongPhu.append(
+        soTong,
+        document.createTextNode(
+          ` lượt tất cả${caPhe.tu_ngay ? `, đếm từ ${caPhe.tu_ngay}` : ''}`
+        )
+      );
+
+      const ghiChu = document.createElement('p');
+      ghiChu.className = 'ghi-chu-the-numi';
+      ghiChu.textContent = 'Không tính máy chủ web. Ai đã chuyển tiền xem trong ứng dụng ngân hàng.';
+
+      the.append(tieuDe, chiSo, dongPhu, ghiChu);
+      luoi.append(the);
+    }
+
+    phanTu.noiDungThongKeNumi.append(luoi);
+  }
+
+  // Bảng Nút "Xem bản đầy đủ" kèm biểu tượng tăng/giảm so với ngày hôm qua
+  if (xemDu && Array.isArray(xemDu.danh_sach) && xemDu.danh_sach.length > 0) {
+    const homNay = trangThai.duLieu.hom_nay || '';
+    const coSoSanh = Boolean(xemDu.ngay_so_sanh);
+    const laHomQua = coSoSanh && laNgayHomQua(xemDu.ngay_so_sanh, homNay);
+    const tenMoc = laHomQua
+      ? 'hôm qua'
+      : coSoSanh
+        ? `ngày ${dinhDangNgayNgan(xemDu.ngay_so_sanh)}`
+        : 'hôm qua';
+
+    const khoiXemDu = document.createElement('details');
+    khoiXemDu.className = 'khung-xem-du-numi';
+    khoiXemDu.open = trangThai.bangXemDuMo;
+    khoiXemDu.addEventListener('toggle', () => {
+      trangThai.bangXemDuMo = khoiXemDu.open;
+    });
+
+    const tieuDe = document.createElement('summary');
+    tieuDe.className = 'tieu-de-ngay-gop-y tieu-de-xem-du';
+
+    const nhan = document.createElement('span');
+    nhan.className = 'nhan-ngay-gop-y';
+    nhan.textContent = `Nút "Xem bản đầy đủ"${xemDu.tu_ngay ? `, đếm từ ${xemDu.tu_ngay}` : ''}`;
+
+    const moc = document.createElement('span');
+    moc.className = 'tong-gop-y-ngay moc-so-sanh';
+    moc.textContent = coSoSanh
+      ? laHomQua
+        ? `So với hôm qua (${dinhDangNgayNgan(xemDu.ngay_so_sanh)})`
+        : `So với ngày ${dinhDangNgayNgan(xemDu.ngay_so_sanh)}`
+      : 'Đang lưu mốc hôm nay · ▲/▼ hiện từ ngày mai';
+
+    tieuDe.append(nhan, moc);
+
+    const noiDungBang = document.createElement('div');
+    noiDungBang.className = 'noi-dung-xem-du';
+
+    const bocBang = document.createElement('div');
+    bocBang.className = 'khung-cuon-bang';
+
+    const bang = document.createElement('table');
+    bang.className = 'bang-xem-du-numi';
+
+    const thead = document.createElement('thead');
+    const trHead = document.createElement('tr');
+    for (const tenCot of ['Mục', 'Thấy nút', 'Đã mở', 'Tỉ lệ (so với hôm qua)']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = tenCot;
+      trHead.append(th);
+    }
+    thead.append(trHead);
+
+    const tbody = document.createElement('tbody');
+    for (const r of xemDu.danh_sach) {
+      const tr = document.createElement('tr');
+
+      const tdMuc = document.createElement('td');
+      tdMuc.textContent = r.muc;
+
+      const tdThay = document.createElement('td');
+      tdThay.append(document.createTextNode(dinhDangSo.format(r.thay_nut || 0)));
+      if (typeof r.chenh_thay_nut === 'number' && r.chenh_thay_nut !== 0) {
+        const tag = document.createElement('span');
+        tag.className = `chenh-luot ${r.chenh_thay_nut > 0 ? 'tang' : 'giam'}`;
+        tag.textContent = `${r.chenh_thay_nut > 0 ? '+' : ''}${dinhDangSo.format(r.chenh_thay_nut)}`;
+        tdThay.append(tag);
+      }
+
+      const tdMo = document.createElement('td');
+      const soMo = document.createElement('strong');
+      soMo.textContent = dinhDangSo.format(r.da_mo || 0);
+      tdMo.append(soMo);
+      if (typeof r.chenh_da_mo === 'number' && r.chenh_da_mo !== 0) {
+        const tag = document.createElement('span');
+        tag.className = `chenh-luot ${r.chenh_da_mo > 0 ? 'tang' : 'giam'}`;
+        tag.textContent = `${r.chenh_da_mo > 0 ? '+' : ''}${dinhDangSo.format(r.chenh_da_mo)}`;
+        tdMo.append(tag);
+      }
+
+      const tdTiLe = document.createElement('td');
+      const bocTiLe = document.createElement('span');
+      bocTiLe.className = 'o-ti-le-wrap';
+
+      const giaTriTiLe = document.createElement('span');
+      giaTriTiLe.textContent = r.ti_le === null || r.ti_le === undefined ? '—' : `${r.ti_le}%`;
+      bocTiLe.append(giaTriTiLe);
+
+      const nhanXuHuong = taoNhanXuHuong(r.chenh_ti_le, '%', tenMoc);
+      if (nhanXuHuong) {
+        bocTiLe.append(nhanXuHuong);
+      }
+      tdTiLe.append(bocTiLe);
+
+      tr.append(tdMuc, tdThay, tdMo, tdTiLe);
+      tbody.append(tr);
+    }
+
+    bang.append(thead, tbody);
+    bocBang.append(bang);
+
+    const ghiChu = document.createElement('p');
+    ghiChu.className = 'ghi-chu-bang-xem-du';
+    ghiChu.textContent =
+      'Mỗi khách tính một lần cho mỗi mục trong một lượt ghé, không tính máy này. Dưới 30 lượt thấy nút thì tỉ lệ chưa đáng tin.';
+
+    noiDungBang.append(bocBang, ghiChu);
+    khoiXemDu.append(tieuDe, noiDungBang);
+    phanTu.noiDungThongKeNumi.append(khoiXemDu);
+  }
+}
+
+function taoDongDonNumi(don) {
+  const dong = document.createElement('article');
+  dong.className = 'dong-don-numi';
+
+  const trai = document.createElement('div');
+  trai.className = 'thong-tin-don';
+
+  const dongTieuDe = document.createElement('div');
+  dongTieuDe.className = 'tieu-de-don-hang';
+  dongTieuDe.append(document.createTextNode(don.tieu_de));
+
+  if (don.ma) {
+    const code = document.createElement('code');
+    code.className = 'ma-don-code';
+    code.textContent = don.ma;
+    dongTieuDe.append(code);
+  }
+
+  const chiTiet = document.createElement('p');
+  chiTiet.className = 'chi-tiet-don-hang';
+  chiTiet.textContent = don.chi_tiet;
+
+  trai.append(dongTieuDe, chiTiet);
+
+  const cumPhai = document.createElement('div');
+  cumPhai.className = 'thao-tac-don-hang';
+
+  const nhanTt = document.createElement('span');
+  nhanTt.className = `nhan-tt-don${don.da_mo ? '' : ' can-xem'}`;
+  nhanTt.textContent = don.da_mo ? 'Đã mở' : 'Cần xem';
+
+  const nutChinhDon = document.createElement('button');
+  nutChinhDon.type = 'button';
+  nutChinhDon.className = `nut-nho${don.da_mo ? '' : ' nut-mo-don'}`;
+  nutChinhDon.textContent = don.da_mo ? 'Khóa lại' : 'Đã nhận tiền';
+  nutChinhDon.addEventListener('click', () =>
+    thucHienThaoTacNumiUI(
+      don.da_mo ? 'khoa-don' : 'mo-don',
+      don.id,
+      cumPhai,
+      don.da_mo ? 'Đã khóa lại đơn.' : 'Đã xác nhận tiền và mở đơn.'
+    )
+  );
+
+  const nutXoaDon = document.createElement('button');
+  nutXoaDon.type = 'button';
+  nutXoaDon.className = 'nut-nho nut-xoa-nho';
+  nutXoaDon.textContent = 'Xóa';
+  nutXoaDon.addEventListener('click', () => {
+    if (!window.confirm(`Xóa đơn "${don.tieu_de}" khỏi Numi? Thao tác này không hoàn tác được.`)) {
+      return;
+    }
+    thucHienThaoTacNumiUI('xoa-don', don.id, cumPhai, 'Đã xóa đơn trên Numi.');
+  });
+
+  cumPhai.append(nhanTt, nutChinhDon, nutXoaDon);
+  dong.append(trai, cumPhai);
+  return dong;
+}
+
 function veKhuDonNumi() {
   if (!phanTu.noiDungDonNumi) return;
   phanTu.noiDungDonNumi.textContent = '';
@@ -483,6 +844,66 @@ function veKhuDonNumi() {
   }
   khung.append(luoi);
 
+  // Ô tra đơn NCF / mã 12 ký tự
+  const formTra = document.createElement('form');
+  formTra.className = 'thanh-tra-don';
+  formTra.addEventListener('submit', (e) => {
+    e.preventDefault();
+    thucHienTraDonNumi(oTra.value);
+  });
+
+  const oTra = document.createElement('input');
+  oTra.type = 'search';
+  oTra.className = 'o-tra-don';
+  oTra.value = trangThai.tuKhoaTraDon;
+  oTra.placeholder = 'Tra đơn NCF (vd: 281226 053) hoặc mã 12 ký tự';
+  oTra.setAttribute('aria-label', 'Tra đơn NCF hoặc mã 12 ký tự');
+
+  const nutTra = document.createElement('button');
+  nutTra.type = 'submit';
+  nutTra.className = 'nut-phang';
+  nutTra.disabled = trangThai.dangTraDon;
+  nutTra.textContent = trangThai.dangTraDon ? 'Đang tra...' : 'Tra đơn';
+
+  formTra.append(oTra, nutTra);
+
+  if (trangThai.ketQuaTraDon || trangThai.tuKhoaTraDon) {
+    const nutXoaTra = document.createElement('button');
+    nutXoaTra.type = 'button';
+    nutXoaTra.className = 'nut-phang';
+    nutXoaTra.textContent = 'Xóa lọc';
+    nutXoaTra.addEventListener('click', () => {
+      trangThai.tuKhoaTraDon = '';
+      trangThai.ketQuaTraDon = null;
+      veKhuDonNumi();
+    });
+    formTra.append(nutXoaTra);
+  }
+  khung.append(formTra);
+
+  // Kết quả tra đơn (nếu đang tra)
+  if (trangThai.ketQuaTraDon) {
+    const vungKq = document.createElement('div');
+    vungKq.className = 'ket-qua-tra-don';
+
+    const tieuDeKq = document.createElement('div');
+    tieuDeKq.className = 'tieu-de-tra-don';
+    if (trangThai.ketQuaTraDon.loi) {
+      tieuDeKq.textContent = trangThai.ketQuaTraDon.loi;
+      vungKq.append(tieuDeKq);
+    } else if (trangThai.ketQuaTraDon.danh_sach.length === 0) {
+      tieuDeKq.textContent = `Không tìm thấy đơn nào khớp "${trangThai.ketQuaTraDon.tim}" trong hệ thống.`;
+      vungKq.append(tieuDeKq);
+    } else {
+      tieuDeKq.textContent = `Kết quả tra "${trangThai.ketQuaTraDon.tim}" (${trangThai.ketQuaTraDon.danh_sach.length} đơn):`;
+      vungKq.append(tieuDeKq);
+      for (const don of trangThai.ketQuaTraDon.danh_sach) {
+        vungKq.append(taoDongDonNumi(don));
+      }
+    }
+    khung.append(vungKq);
+  }
+
   // Bộ lọc 1 chạm cho đơn Numi
   const thanhLoc = document.createElement('div');
   thanhLoc.className = 'thanh-loc-don';
@@ -525,63 +946,7 @@ function veKhuDonNumi() {
     khung.append(trong);
   } else {
     for (const don of dsLoc) {
-      const dong = document.createElement('article');
-      dong.className = 'dong-don-numi';
-
-      const trai = document.createElement('div');
-      trai.className = 'thong-tin-don';
-
-      const dongTieuDe = document.createElement('div');
-      dongTieuDe.className = 'tieu-de-don-hang';
-      dongTieuDe.append(document.createTextNode(don.tieu_de));
-
-      if (don.ma) {
-        const code = document.createElement('code');
-        code.className = 'ma-don-code';
-        code.textContent = don.ma;
-        dongTieuDe.append(code);
-      }
-
-      const chiTiet = document.createElement('p');
-      chiTiet.className = 'chi-tiet-don-hang';
-      chiTiet.textContent = don.chi_tiet;
-
-      trai.append(dongTieuDe, chiTiet);
-
-      const cumPhai = document.createElement('div');
-      cumPhai.className = 'thao-tac-don-hang';
-
-      const nhanTt = document.createElement('span');
-      nhanTt.className = `nhan-tt-don${don.da_mo ? '' : ' can-xem'}`;
-      nhanTt.textContent = don.da_mo ? 'Đã mở' : 'Cần xem';
-
-      const nutChinhDon = document.createElement('button');
-      nutChinhDon.type = 'button';
-      nutChinhDon.className = `nut-nho${don.da_mo ? '' : ' nut-mo-don'}`;
-      nutChinhDon.textContent = don.da_mo ? 'Khóa lại' : 'Đã nhận tiền';
-      nutChinhDon.addEventListener('click', () =>
-        thucHienThaoTacNumiUI(
-          don.da_mo ? 'khoa-don' : 'mo-don',
-          don.id,
-          cumPhai,
-          don.da_mo ? 'Đã khóa lại đơn.' : 'Đã xác nhận tiền và mở đơn.'
-        )
-      );
-
-      const nutXoaDon = document.createElement('button');
-      nutXoaDon.type = 'button';
-      nutXoaDon.className = 'nut-nho nut-xoa-nho';
-      nutXoaDon.textContent = 'Xóa';
-      nutXoaDon.addEventListener('click', () => {
-        if (!window.confirm(`Xóa đơn "${don.tieu_de}" khỏi Numi? Thao tác này không hoàn tác được.`)) {
-          return;
-        }
-        thucHienThaoTacNumiUI('xoa-don', don.id, cumPhai, 'Đã xóa đơn trên Numi.');
-      });
-
-      cumPhai.append(nhanTt, nutChinhDon, nutXoaDon);
-      dong.append(trai, cumPhai);
-      khung.append(dong);
+      khung.append(taoDongDonNumi(don));
     }
   }
 
@@ -889,6 +1254,55 @@ function veDanhSachGopY() {
   }
 }
 
+async function thucHienTraDonNumi(tuKhoaMoi) {
+  const tim = String(tuKhoaMoi || '').trim();
+  trangThai.tuKhoaTraDon = tim;
+
+  if (!tim) {
+    trangThai.ketQuaTraDon = null;
+    veKhuDonNumi();
+    return;
+  }
+
+  trangThai.dangTraDon = true;
+  veKhuDonNumi();
+
+  try {
+    const { ok, status, duLieu } = await goiApi(
+      `/api/numi/tra-don?tim=${encodeURIComponent(tim)}`
+    );
+
+    if (status === 401) {
+      hienManKhoa('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      return;
+    }
+
+    if (!ok || !duLieu.ok) {
+      trangThai.ketQuaTraDon = {
+        tim,
+        danh_sach: [],
+        loi: duLieu.error || 'Không tra được đơn trên Numi.',
+      };
+      return;
+    }
+
+    trangThai.ketQuaTraDon = {
+      tim: duLieu.tim || tim,
+      danh_sach: duLieu.danh_sach || [],
+      loi: '',
+    };
+  } catch {
+    trangThai.ketQuaTraDon = {
+      tim,
+      danh_sach: [],
+      loi: 'Lỗi kết nối khi tra đơn trên Numi.',
+    };
+  } finally {
+    trangThai.dangTraDon = false;
+    veKhuDonNumi();
+  }
+}
+
 async function thucHienThaoTacNumiUI(hanhDong, id, vungNut, thongBaoThanhCong) {
   const cacNut = vungNut.querySelectorAll('button');
   cacNut.forEach((n) => {
@@ -913,7 +1327,13 @@ async function thucHienThaoTacNumiUI(hanhDong, id, vungNut, thongBaoThanhCong) {
 
     trangThai.duLieu.don_numi = duLieu.don_numi;
     trangThai.duLieu.gop_y_numi = duLieu.gop_y_numi;
+    if (duLieu.thong_ke_numi) {
+      trangThai.duLieu.thong_ke_numi = duLieu.thong_ke_numi;
+    }
     veToanBoGiaoDien();
+    if (trangThai.tuKhoaTraDon && trangThai.ketQuaTraDon) {
+      thucHienTraDonNumi(trangThai.tuKhoaTraDon);
+    }
     hienThongBao(thongBaoThanhCong);
   } catch {
     hienThongBao('Lỗi kết nối khi đồng bộ thao tác sang Numi.');
