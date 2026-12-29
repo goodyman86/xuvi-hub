@@ -1783,3 +1783,14 @@ input:focus-visible {
     text-align: center;
   }
 }
+
+/* Chân trang */
+.chan-trang {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--vien);
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--chu-mo);
+  letter-spacing: 0.01em;
+}
