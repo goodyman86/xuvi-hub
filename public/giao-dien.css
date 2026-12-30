@@ -2024,3 +2024,201 @@ input:focus-visible {
   color: var(--chu-mo);
   letter-spacing: 0.01em;
 }
+/* =========================================================
+   NÂNG CẤP GIAO DIỆN WORKSPACE TAB & ĐIỀU HƯỚNG ↗ (DESKTOP + MOBILE)
+   ========================================================= */
+
+/* 1. Thanh chuyển Workspace (Tổng quan | Numi | SignVN | Lumen VN) */
+.thanh-workspace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 6px;
+  border-radius: var(--bo-goc);
+  border: 1px solid var(--vien);
+  background-color: var(--nen-the);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.thanh-workspace::-webkit-scrollbar {
+  display: none;
+}
+
+.nut-workspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: var(--bo-goc-nho);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--chu-phu);
+  font-size: 0.86rem;
+  font-weight: 550;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.nut-workspace:hover {
+  color: var(--chu-chinh);
+  background-color: var(--nen-phu);
+}
+
+.nut-workspace.dang-chon {
+  color: var(--chu-chinh);
+  background-color: var(--nen-phu);
+  border-color: var(--vien-dam);
+  font-weight: 600;
+}
+
+.nut-workspace[data-mau].dang-chon {
+  border-color: color-mix(in srgb, var(--mau-tab) 55%, var(--vien));
+  background-color: color-mix(in srgb, var(--mau-tab) 12%, var(--nen-the));
+  color: var(--chu-chinh);
+}
+
+/* 2. 4 thẻ tổng quan toàn hệ thống có thể bấm điều hướng ↗ */
+.o-so.co-link {
+  position: relative;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.o-so.co-link::after {
+  content: '↗';
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font-size: 0.85rem;
+  color: var(--chu-mo);
+  transition:
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.o-so.co-link:hover {
+  border-color: var(--vien-dam);
+  background-color: var(--nen-hover);
+}
+
+.o-so.co-link:hover::after {
+  color: var(--chu-chinh);
+  transform: translate(1px, -1px);
+}
+
+/* 3. Phân màu rõ ràng cho khu Đơn NCF (của riêng Numi) */
+.khung-don-numi {
+  border-left: 3px solid #7c5cfa;
+}
+
+/* 4. Nút lọc Hộp thư góp ý tô màu đúng dự án khi đang chọn */
+.nut-loc.dang-chon[data-mau] {
+  border-color: color-mix(in srgb, var(--mau-loc) 65%, var(--vien));
+  background-color: color-mix(in srgb, var(--mau-loc) 16%, var(--nen-the));
+  color: var(--chu-chinh);
+}
+
+/* 5. Viền trái 3px theo màu dự án cho từng thẻ góp ý */
+.dong-gop-y {
+  border-left: 3px solid var(--mau-du-an, var(--vien));
+}
+
+/* 6. Nhãn đếm nhỏ theo màu từng dự án trên mỗi dòng ngày (accordion) */
+.nhan-dem-du-an-ngay {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mau-du-an) 40%, var(--vien));
+  background-color: color-mix(in srgb, var(--mau-du-an) 10%, var(--nen-the));
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: var(--chu-chinh);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 7. Lưới ẩn/hiện khi đang ở từng tab Workspace */
+.an-theo-tab {
+  display: none !important;
+}
+
+/* 8. Thanh điều hướng cố định đáy màn hình (chỉ hiện trên Mobile) */
+.thanh-day-mobile {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .khung-trang {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+
+  .thanh-day-mobile {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 15;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--vien);
+    background-color: var(--nen-the);
+  }
+
+  .nut-day-mobile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 46px;
+    padding: 4px 2px;
+    border: none;
+    border-radius: var(--bo-goc-nho);
+    background: transparent;
+    color: var(--chu-phu);
+    font-size: 0.72rem;
+    font-weight: 550;
+  }
+
+  .nut-day-mobile.dang-chon {
+    color: #7c5cfa;
+    background-color: color-mix(in srgb, #7c5cfa 10%, transparent);
+    font-weight: 600;
+  }
+
+  .nut-day-mobile .bieu-tuong-day {
+    font-size: 1rem;
+    line-height: 1.1;
+  }
+
+  .cham-dem-mobile {
+    position: absolute;
+    top: 3px;
+    right: calc(50% - 20px);
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background-color: #7c5cfa;
+    color: #fff;
+    font-size: 0.66rem;
+    font-weight: 650;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}
