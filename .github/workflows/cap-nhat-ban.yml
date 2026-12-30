@@ -1,0 +1,42 @@
+name: Tu dong cap nhat phien ban
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'public/**'
+      - '!public/ban.txt'
+      - '!public/ban.js'
+
+permissions:
+  contents: write
+
+jobs:
+  build-version:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tai ma nguon
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Cai Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Chay version:build
+        run: npm run version:build
+
+      - name: Commit neu co thay doi
+        run: |
+          if git diff --quiet public/ban.txt public/ban.js; then
+            echo "Khong co thay doi moi."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/ban.txt public/ban.js
+          git commit -m "chore: tu dong cap nhat ban.txt & ban.js [skip ci]"
+          git push origin main
