@@ -6,6 +6,10 @@
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const boNhoCache = new Map();
 
+function catIsoKhongMs(ms) {
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
 /**
  * Lấy mốc ISO bắt đầu của hôm nay, 7 ngày qua, 30 ngày qua theo giờ Việt Nam (UTC+7).
  */
@@ -23,10 +27,10 @@ function taoMocThoiGianVN() {
   const baMuoiNgayTruocMs = dauNgayHomNayMs - 29 * 24 * 60 * 60 * 1000;
 
   return {
-    until: new Date(nowMs).toISOString(),
-    hom_nay: new Date(dauNgayHomNayMs).toISOString(),
-    bay_ngay: new Date(bayNgayTruocMs).toISOString(),
-    ba_muoi_ngay: new Date(baMuoiNgayTruocMs).toISOString(),
+    until: catIsoKhongMs(nowMs),
+    hom_nay: catIsoKhongMs(dauNgayHomNayMs),
+    bay_ngay: catIsoKhongMs(bayNgayTruocMs),
+    ba_muoi_ngay: catIsoKhongMs(baMuoiNgayTruocMs),
   };
 }
 
@@ -35,12 +39,17 @@ function taoMocThoiGianVN() {
  */
 async function goiGraphQLMotMoc(env, siteTag, since, until) {
   const query = `
-    query ($accountTag: string, $siteTag: string, $since: Time, $until: Time) {
+    query ($accountTag: string!, $siteTag: string!, $since: Time!, $until: Time!) {
       viewer {
         accounts(filter: { accountTag: $accountTag }) {
           rumPageloadEventsAdaptiveGroups(
-            filter: { siteTag: $siteTag, datetime_geq: $since, datetime_leq: $until }
-            limit: 10
+            filter: {
+              AND: [
+                { siteTag: $siteTag }
+                { datetime_geq: $since, datetime_leq: $until }
+              ]
+            }
+            limit: 100
           ) {
             count
             sum {
@@ -62,7 +71,7 @@ async function goiGraphQLMotMoc(env, siteTag, since, until) {
       query,
       variables: {
         accountTag: env.CF_ACCOUNT_ID,
-        siteTag,
+        siteTag: String(siteTag).trim(),
         since,
         until,
       },
@@ -99,17 +108,18 @@ async function layThongKeMotSite(env, siteTag) {
     return { da_cau_hinh: false };
   }
 
+  const maSach = String(siteTag).trim();
   const bayGio = Date.now();
-  const banCache = boNhoCache.get(siteTag);
+  const banCache = boNhoCache.get(maSach);
   if (banCache && bayGio - banCache.luc < CACHE_TTL_MS) {
     return banCache.duLieu;
   }
 
   const moc = taoMocThoiGianVN();
   const [homNay, bayNgay, baMuoiNgay] = await Promise.all([
-    goiGraphQLMotMoc(env, siteTag, moc.hom_nay, moc.until),
-    goiGraphQLMotMoc(env, siteTag, moc.bay_ngay, moc.until),
-    goiGraphQLMotMoc(env, siteTag, moc.ba_muoi_ngay, moc.until),
+    goiGraphQLMotMoc(env, maSach, moc.hom_nay, moc.until),
+    goiGraphQLMotMoc(env, maSach, moc.bay_ngay, moc.until),
+    goiGraphQLMotMoc(env, maSach, moc.ba_muoi_ngay, moc.until),
   ]);
 
   const duLieu = {
@@ -120,7 +130,7 @@ async function layThongKeMotSite(env, siteTag) {
     ba_muoi_ngay: baMuoiNgay,
   };
 
-  boNhoCache.set(siteTag, { luc: bayGio, duLieu });
+  boNhoCache.set(maSach, { luc: bayGio, duLieu });
   return duLieu;
 }
 
