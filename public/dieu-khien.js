@@ -9,11 +9,11 @@ const NHAN_TRANG_THAI = [
 const trangThai = {
   duLieu: null,
   boLoc: 'tat_ca',
-  boLocDonNumi: 'tat_ca',
+  boLocDonNumi: 'hom_nay',
   locChiaSeNumi: 'tat_ca',
   dangTaiChiaSeNumi: false,
   ngayGopYMo: new Map(),
-  bangXemDuMo: true,
+  bangXemDuMo: false,
   tuKhoaTraDon: '',
   ketQuaTraDon: null,
   dangTraDon: false,
@@ -260,7 +260,7 @@ function veToanBoGiaoDien() {
   tinhLaiChiSoGopY();
   const { hom_nay: homNay, tong_quan: tongQuan, du_an: dsDuAn } = trangThai.duLieu;
 
-  phanTu.ngayHienTai.textContent = dinhDangNgayNgan(homNay);
+  phanTu.ngayHienTai.textContent = dinhDangNgayDayDu(homNay);
   phanTu.soHomNay.textContent = dinhDangSo.format(tongQuan.hom_nay || 0);
   phanTu.soBayNgay.textContent = dinhDangSo.format(tongQuan.bay_ngay_qua || 0);
   phanTu.soChoXem.textContent = dinhDangSo.format(tongQuan.gop_y_cho_xem || 0);
@@ -278,7 +278,7 @@ const LOC_CHIA_SE_NUMI = [
   { ma: 'hom_nay', nhan: 'Hôm nay' },
   { ma: '7_ngay', nhan: '7 ngày' },
   { ma: '30_ngay', nhan: '30 ngày' },
-  { ma: 'tat_ca', nhan: 'Tất cả' },
+  { ma: 'tat_ca', nhan: `Tất cả (${(donNumi.danh_sach || []).length})` },
 ];
 
 const NHAN_TRANG_THAI_CHIA_SE = {
@@ -1279,7 +1279,7 @@ function veKhuDonNumi() {
   thanhLoc.setAttribute('aria-label', 'Lọc đơn Numi');
 
   const cacMucLoc = [
-    { ma: 'tat_ca', nhan: 'Tất cả' },
+    { ma: 'tat_ca', nhan: `Tất cả (${(donNumi.danh_sach || []).length})` },
     { ma: 'can_xem', nhan: `Cần xem (${donNumi.can_xem || 0})` },
     { ma: 'hom_nay', nhan: `Hôm nay (${donNumi.hom_nay || 0})` },
     { ma: 'ngay_truoc', nhan: 'Ngày trước' },
@@ -2035,10 +2035,19 @@ function khoiTaoThanhDayMobile() {
       },
     },
     {
-      id: 'cai_dat',
-      bieuTuong: '◐',
-      nhan: 'Nền màu',
-      click: () => doiCheDoMau(),
+      id: 'tra_don',
+      bieuTuong: '⌕',
+      nhan: 'Tra đơn',
+      click: () => {
+        apDungTabWorkspace('numi', 'don_ncf');
+        setTimeout(() => {
+          const oTra = document.querySelector('.o-tra-don');
+          if (oTra) {
+            oTra.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            oTra.focus();
+          }
+        }, 120);
+      },
     },
   ];
 
@@ -2138,6 +2147,7 @@ veToanBoGiaoDien = function veToanBoNangCap() {
   khoiTaoThanhWorkspace();
   ganDieuHuongBonTheTongQuan();
   khoiTaoThanhDayMobile();
+  khoiTaoNutVeTop();
   capNhatNhanMauFilterVaNgay();
   apDungTabWorkspace(tabWorkspaceHienTai);
 };
@@ -2147,3 +2157,25 @@ veDanhSachGopY = function veDanhSachGopYNangCap() {
   _veDanhSachGopYGoc();
   capNhatNhanMauFilterVaNgay();
 };
+
+
+function khoiTaoNutVeTop() {
+  if (document.getElementById('nut-ve-top')) return;
+  const nut = document.createElement('button');
+  nut.type = 'button';
+  nut.id = 'nut-ve-top';
+  nut.className = 'nut-ve-top';
+  nut.title = 'Lên đầu trang';
+  nut.setAttribute('aria-label', 'Lên đầu trang');
+  nut.textContent = '↑';
+  nut.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.body.append(nut);
+
+  const capNhatHien = () => {
+    nut.classList.toggle('hien', window.scrollY > 220);
+  };
+  window.addEventListener('scroll', capNhatHien, { passive: true });
+  capNhatHien();
+}
