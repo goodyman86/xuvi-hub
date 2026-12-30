@@ -62,7 +62,7 @@ body {
 .khung-trang {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 20px 18px 48px;
+  padding: calc(20px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
 }
 
 /* Thanh đầu trang */
@@ -558,6 +558,21 @@ input:focus-visible {
 .tom-tat-don-the .can-xem-noi {
   color: var(--mau-du-an);
   font-weight: 600;
+}
+
+/* Bảng nhỏ Cloudflare Web Analytics trong thẻ SignVN & Lumen VN */
+.hop-cf-the {
+  padding: 10px 12px;
+  border-radius: var(--bo-goc-nho);
+  border: 1px solid var(--vien);
+  background-color: var(--nen-phu);
+}
+
+.tieu-de-cf-the {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--chu-phu);
+  margin-bottom: 6px;
 }
 
 .chan-the-du-an {
@@ -1725,7 +1740,7 @@ input:focus-visible {
 
 @media (max-width: 600px) {
   .khung-trang {
-    padding: 12px 12px calc(36px + env(safe-area-inset-bottom));
+    padding: calc(14px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(78px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
   }
 
   /* Thanh đầu trang gọn, 3 nút chia đều 1 hàng */
