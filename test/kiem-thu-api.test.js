@@ -2,6 +2,7 @@ import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { capNhatVaSoSanhXemDuNumi } from '../src/co-so-du-lieu.js';
 import {
+  layThongKeChiaSeNumi,
   phanTichDonTuHtmlNumi,
   phanTichGopYTuHtmlNumi,
   phanTichKetQuaTraDonNumi,
@@ -367,5 +368,83 @@ describe('API XuVi Hub', () => {
     expect(sauSoSanh.danh_sach[0].chenh_ti_le).toBe(5); // 100 - 95 = +5% (tăng)
     expect(sauSoSanh.danh_sach[0].chenh_da_mo).toBe(8); // 65 - 57 = +8
     expect(sauSoSanh.danh_sach[1].chenh_ti_le).toBe(-2); // 83 - 85 = -2% (giảm)
+  });
+
+  it('lấy thống kê Chia sẻ & VIP 7 ngày từ Numi, cắt Top 5 / 10 lượt và xử lý lỗi nhẹ', async () => {
+    // Chưa đăng nhập gọi GET /api/numi/chia-se -> 401
+    const res401 = await exports.default.fetch('http://example.com/api/numi/chia-se?loc=7_ngay');
+    expect(res401.status).toBe(401);
+
+    // Đã đăng nhập -> 200 kèm chia_se_numi (khi chưa có NUMI_ADMIN_KEY trong env test -> lỗi nhẹ)
+    const res200 = await exports.default.fetch('http://example.com/api/numi/chia-se?loc=7_ngay', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    expect(res200.status).toBe(200);
+    const body200 = await res200.json();
+    expect(body200.ok).toBe(true);
+    expect(body200.chia_se_numi.ok).toBe(false);
+    expect(body200.chia_se_numi.loc).toBe('7_ngay');
+
+    // Mock fetch thành công: kiểm tra Authorization + Cookie HMAC + query + cắt Top 5 & 10 lượt
+    let daGoi = null;
+    const top10 = Array.from({ length: 8 }, (_, i) => ({
+      ma_ref: `REF${i + 1}A`,
+      so_luot_bam_link: 20 - i,
+      so_luot_da_dung: 5,
+      so_luot_da_cai: 2,
+      co_vip: i % 2 === 0,
+      ty_le_chuyen_doi: 35,
+    }));
+    const luot20 = Array.from({ length: 14 }, (_, i) => ({
+      ma_ref: `REF${(i % 3) + 1}A`,
+      trang_thai: i % 3 === 0 ? 'da_cai' : i % 3 === 1 ? 'da_dung' : 'moi_mo',
+      tao_luc: '2026-12-30T08:00:00Z',
+    }));
+
+    const mockOk = async (url, init) => {
+      daGoi = { url, init };
+      return Response.json({
+        ok: true,
+        loc: '7_ngay',
+        tong_ma_ref: 12,
+        tong_mo_link: 85,
+        tong_da_dung: 21,
+        tong_da_cai: 9,
+        tong_thiet_bi_vip_con_han: 14,
+        ty_le_chuyen_doi: 35.3,
+        top_10_ma_ref: top10,
+        luot_kich_hoat_gan_nhat: luot20,
+      });
+    };
+
+    const kqOk = await layThongKeChiaSeNumi(
+      { NUMI_ADMIN_KEY: 'khoa-numi-test', NUMI_ORIGIN: 'https://numi.goodyman86-a14.workers.dev' },
+      '7_ngay',
+      mockOk
+    );
+    expect(daGoi.url).toBe('https://numi.goodyman86-a14.workers.dev/api/admin/chia-se?loc=7_ngay');
+    expect(daGoi.init.headers.Authorization).toBe('Bearer khoa-numi-test');
+    expect(daGoi.init.headers.Cookie).toMatch(/^numi_ht=\d+\.[0-9a-f]{64}$/);
+    expect(kqOk.ok).toBe(true);
+    expect(kqOk.tong_ma_ref).toBe(12);
+    expect(kqOk.tong_mo_link).toBe(85);
+    expect(kqOk.tong_da_dung).toBe(21);
+    expect(kqOk.tong_da_cai).toBe(9);
+    expect(kqOk.tong_thiet_bi_vip_con_han).toBe(14);
+    expect(kqOk.ty_le_chuyen_doi).toBe(35.3);
+    expect(kqOk.top_5_ma_ref).toHaveLength(5);
+    expect(kqOk.luot_kich_hoat_gan_nhat).toHaveLength(10);
+
+    // Mock Numi trả 503 -> trả lỗi nhẹ, không ném exception
+    const mock503 = async () =>
+      Response.json({ ok: false, error: 'Numi đang bảo trì.' }, { status: 503 });
+    const kqLoi = await layThongKeChiaSeNumi(
+      { NUMI_ADMIN_KEY: 'khoa-numi-test' },
+      'hom_nay',
+      mock503
+    );
+    expect(kqLoi.ok).toBe(false);
+    expect(kqLoi.loc).toBe('hom_nay');
+    expect(kqLoi.loi).toBe('Numi đang bảo trì.');
   });
 });

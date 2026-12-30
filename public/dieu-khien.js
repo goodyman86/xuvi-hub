@@ -10,6 +10,8 @@ const trangThai = {
   duLieu: null,
   boLoc: 'tat_ca',
   boLocDonNumi: 'tat_ca',
+  locChiaSeNumi: 'tat_ca',
+  dangTaiChiaSeNumi: false,
   ngayGopYMo: new Map(),
   bangXemDuMo: true,
   tuKhoaTraDon: '',
@@ -41,6 +43,7 @@ const phanTu = {
   trangThaiTai: document.getElementById('trang-thai-tai'),
   luoiDuAn: document.getElementById('luoi-du-an'),
   noiDungThongKeNumi: document.getElementById('noi-dung-thong-ke-numi'),
+  noiDungChiaSeNumi: document.getElementById('noi-dung-chia-se-numi'),
   noiDungDonNumi: document.getElementById('noi-dung-don-numi'),
   nutNumiQuanTri: document.getElementById('nut-numi-quan-tri'),
   boLocGopY: document.getElementById('bo-loc-gop-y'),
@@ -181,7 +184,8 @@ async function taiDuLieu(imLangKhiChuaDangNhap = false) {
   phanTu.trangThaiTai.textContent = 'Đang tải...';
 
   try {
-    const { status, ok, duLieu } = await goiApi('/api/tong-hop');
+    const queryLoc = encodeURIComponent(trangThai.locChiaSeNumi || 'tat_ca');
+    const { status, ok, duLieu } = await goiApi(`/api/tong-hop?loc_chia_se=${queryLoc}`);
     if (status === 401) {
       hienManKhoa(imLangKhiChuaDangNhap ? '' : duLieu.error || 'Phiên đăng nhập đã hết hạn.');
       return false;
@@ -264,9 +268,360 @@ function veToanBoGiaoDien() {
 
   veLuoiDuAn();
   veKhuThongKeNumi();
+  veKhuChiaSeNumi();
   veKhuDonNumi();
   veBoLocGopY();
   veDanhSachGopY();
+}
+
+const LOC_CHIA_SE_NUMI = [
+  { ma: 'hom_nay', nhan: 'Hôm nay' },
+  { ma: '7_ngay', nhan: '7 ngày' },
+  { ma: '30_ngay', nhan: '30 ngày' },
+  { ma: 'tat_ca', nhan: 'Tất cả' },
+];
+
+const NHAN_TRANG_THAI_CHIA_SE = {
+  moi_mo: 'Mới mở',
+  da_dung: 'Đã dùng',
+  da_cai: 'Đã cài',
+};
+
+async function taiChiaSeNumi(locMoi = trangThai.locChiaSeNumi) {
+  if (trangThai.dangTaiChiaSeNumi) return;
+  trangThai.locChiaSeNumi = locMoi;
+  trangThai.dangTaiChiaSeNumi = true;
+  veKhuChiaSeNumi();
+
+  try {
+    const { status, ok, duLieu } = await goiApi(
+      `/api/numi/chia-se?loc=${encodeURIComponent(locMoi)}`
+    );
+
+    if (status === 401) {
+      hienManKhoa('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      return;
+    }
+
+    if (!ok || !duLieu.ok || !duLieu.chia_se_numi) {
+      trangThai.duLieu.chia_se_numi = {
+        ok: false,
+        loc: locMoi,
+        loi: duLieu.error || 'Chưa tải được dữ liệu Chia sẻ & VIP 7 ngày.',
+      };
+    } else {
+      trangThai.duLieu.chia_se_numi = duLieu.chia_se_numi;
+    }
+  } catch {
+    trangThai.duLieu.chia_se_numi = {
+      ok: false,
+      loc: locMoi,
+      loi: 'Lỗi kết nối khi làm mới Chia sẻ & VIP 7 ngày.',
+    };
+  } finally {
+    trangThai.dangTaiChiaSeNumi = false;
+    veKhuChiaSeNumi();
+  }
+}
+
+function veKhuChiaSeNumi() {
+  if (!phanTu.noiDungChiaSeNumi) return;
+  phanTu.noiDungChiaSeNumi.textContent = '';
+
+  const cs = trangThai.duLieu?.chia_se_numi;
+  const locHienTai = trangThai.locChiaSeNumi || 'tat_ca';
+
+  const khung = document.createElement('div');
+  khung.className = 'khung-chia-se-numi';
+
+  // Thanh đầu: tiêu đề + bộ lọc thời gian + nút làm mới
+  const dau = document.createElement('div');
+  dau.className = 'dau-chia-se-numi';
+
+  const tieuDeWrap = document.createElement('div');
+  tieuDeWrap.className = 'tieu-de-co-cham';
+
+  const cham = document.createElement('span');
+  cham.className = 'cham-nho';
+  cham.style.backgroundColor = '#7c5cfa';
+  cham.setAttribute('aria-hidden', 'true');
+
+  const tieuDe = document.createElement('h3');
+  tieuDe.className = 'tieu-de-chia-se-numi';
+  tieuDe.textContent = 'Numi — Chia sẻ & VIP 7 ngày';
+  tieuDeWrap.append(cham, tieuDe);
+
+  const dieuKhien = document.createElement('div');
+  dieuKhien.className = 'dieu-khien-chia-se-numi';
+
+  const nhomLoc = document.createElement('div');
+  nhomLoc.className = 'luoi-loc-chia-se';
+  nhomLoc.setAttribute('role', 'tablist');
+  nhomLoc.setAttribute('aria-label', 'Lọc thời gian Chia sẻ & VIP 7 ngày');
+
+  for (const muc of LOC_CHIA_SE_NUMI) {
+    const nut = document.createElement('button');
+    nut.type = 'button';
+    nut.role = 'tab';
+    nut.disabled = trangThai.dangTaiChiaSeNumi;
+    nut.setAttribute('aria-selected', String(locHienTai === muc.ma));
+    nut.className = `nut-loc nut-loc-chia-se${locHienTai === muc.ma ? ' dang-chon' : ''}`;
+    nut.textContent = muc.nhan;
+    nut.addEventListener('click', () => {
+      if (locHienTai === muc.ma && !cs?.loi) return;
+      taiChiaSeNumi(muc.ma);
+    });
+    nhomLoc.append(nut);
+  }
+
+  const nutLamMoi = document.createElement('button');
+  nutLamMoi.type = 'button';
+  nutLamMoi.className = 'nut-nho';
+  nutLamMoi.disabled = trangThai.dangTaiChiaSeNumi;
+  nutLamMoi.textContent = trangThai.dangTaiChiaSeNumi ? 'Đang tải...' : 'Làm mới';
+  nutLamMoi.addEventListener('click', () => taiChiaSeNumi(locHienTai));
+
+  dieuKhien.append(nhomLoc, nutLamMoi);
+  dau.append(tieuDeWrap, dieuKhien);
+  khung.append(dau);
+
+  // Trạng thái lỗi nhẹ (không làm sập các mục khác)
+  if (!cs || cs.loi) {
+    const hopLoi = document.createElement('div');
+    hopLoi.className = 'loi-chia-se-numi';
+
+    const noiDungLoi = document.createElement('span');
+    noiDungLoi.textContent =
+      cs?.loi || 'Chưa nhận được dữ liệu Chia sẻ & VIP 7 ngày từ Numi.';
+
+    const nutThuLai = document.createElement('button');
+    nutThuLai.type = 'button';
+    nutThuLai.className = 'nut-nho';
+    nutThuLai.disabled = trangThai.dangTaiChiaSeNumi;
+    nutThuLai.textContent = 'Thử lại';
+    nutThuLai.addEventListener('click', () => taiChiaSeNumi(locHienTai));
+
+    hopLoi.append(noiDungLoi, nutThuLai);
+    khung.append(hopLoi);
+    phanTu.noiDungChiaSeNumi.append(khung);
+    return;
+  }
+
+  // Hàng 5 thẻ KPI gọn
+  const luoiKpi = document.createElement('div');
+  luoiKpi.className = 'luoi-kpi-chia-se';
+
+  const tongDaDung = Number(cs.tong_da_dung) || 0;
+  const tongDaCai = Number(cs.tong_da_cai) || 0;
+  const tongDungCai = tongDaDung + tongDaCai;
+  const tyLe = cs.ty_le_chuyen_doi ?? 0;
+
+  const danhSachKpi = [
+    {
+      nhan: 'Mã chia sẻ đã tạo',
+      giaTri: dinhDangSo.format(cs.tong_ma_ref || 0),
+      phu: '',
+      noiBat: false,
+    },
+    {
+      nhan: 'Lượt mở link',
+      giaTri: dinhDangSo.format(cs.tong_mo_link || 0),
+      phu: '',
+      noiBat: false,
+    },
+    {
+      nhan: 'Lượt đã dùng / đã cài',
+      giaTri: dinhDangSo.format(tongDungCai),
+      phu: `${dinhDangSo.format(tongDaDung)} dùng · ${dinhDangSo.format(tongDaCai)} cài`,
+      noiBat: false,
+    },
+    {
+      nhan: 'Thiết bị đang có VIP còn hạn',
+      giaTri: dinhDangSo.format(cs.tong_thiet_bi_vip_con_han || 0),
+      phu: '',
+      noiBat: (cs.tong_thiet_bi_vip_con_han || 0) > 0,
+    },
+    {
+      nhan: 'Tỷ lệ chuyển đổi (%)',
+      giaTri: `${tyLe}%`,
+      phu: '',
+      noiBat: false,
+    },
+  ];
+
+  for (const kpi of danhSachKpi) {
+    const o = document.createElement('div');
+    o.className = `o-kpi-chia-se${kpi.noiBat ? ' noi-bat' : ''}`;
+
+    const nhan = document.createElement('span');
+    nhan.className = 'nhan-kpi-chia-se';
+    nhan.textContent = kpi.nhan;
+
+    const giaTri = document.createElement('strong');
+    giaTri.className = 'gia-tri-kpi-chia-se';
+    giaTri.textContent = kpi.giaTri;
+
+    o.append(nhan, giaTri);
+    if (kpi.phu) {
+      const phu = document.createElement('span');
+      phu.className = 'phu-kpi-chia-se';
+      phu.textContent = kpi.phu;
+      o.append(phu);
+    }
+    luoiKpi.append(o);
+  }
+  khung.append(luoiKpi);
+
+  // 2 bảng rút gọn: Top 5 mã chia sẻ & 10 lượt kích hoạt gần nhất
+  const luoiBang = document.createElement('div');
+  luoiBang.className = 'luoi-bang-chia-se';
+
+  // Bảng 1: Top 5 mã chia sẻ hiệu quả nhất
+  const cotTop = document.createElement('div');
+  cotTop.className = 'cot-bang-chia-se';
+
+  const tdTop = document.createElement('h4');
+  tdTop.className = 'tieu-de-bang-chia-se';
+  tdTop.textContent = 'Top 5 mã chia sẻ hiệu quả nhất';
+  cotTop.append(tdTop);
+
+  const top5 = Array.isArray(cs.top_5_ma_ref) ? cs.top_5_ma_ref : [];
+  if (top5.length === 0) {
+    const trong = document.createElement('div');
+    trong.className = 'trong-chia-se-numi';
+    trong.textContent = 'Chưa có mã chia sẻ nào trong khoảng thời gian này.';
+    cotTop.append(trong);
+  } else {
+    const cuon = document.createElement('div');
+    cuon.className = 'khung-cuon-bang';
+
+    const bang = document.createElement('table');
+    bang.className = 'bang-chia-se-numi';
+
+    const thead = document.createElement('thead');
+    const trH = document.createElement('tr');
+    for (const [tenCot, laSo] of [
+      ['Mã ref', false],
+      ['Mở link', true],
+      ['Dùng / Cài', true],
+      ['VIP', false],
+    ]) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      if (laSo) th.className = 'cot-so';
+      th.textContent = tenCot;
+      trH.append(th);
+    }
+    thead.append(trH);
+
+    const tbody = document.createElement('tbody');
+    for (const item of top5) {
+      const tr = document.createElement('tr');
+
+      const tdMa = document.createElement('td');
+      const code = document.createElement('code');
+      code.className = 'ma-don-code';
+      code.textContent = item.ma_ref || '—';
+      tdMa.append(code);
+
+      const tdMo = document.createElement('td');
+      tdMo.className = 'cot-so';
+      tdMo.textContent = dinhDangSo.format(item.so_luot_bam_link || 0);
+
+      const dung = Number(item.so_luot_da_dung) || 0;
+      const cai = Number(item.so_luot_da_cai) || 0;
+      const tdDungCai = document.createElement('td');
+      tdDungCai.className = 'cot-so';
+      const soTong = document.createElement('strong');
+      soTong.textContent = dinhDangSo.format(dung + cai);
+      const phu = document.createElement('span');
+      phu.className = 'phu-dung-cai';
+      phu.textContent = `${dung} / ${cai}`;
+      tdDungCai.append(soTong, phu);
+
+      const tdVip = document.createElement('td');
+      const nhanVip = document.createElement('span');
+      nhanVip.className = `nhan-tt-chia-se${item.co_vip ? ' con-han' : ''}`;
+      nhanVip.textContent = item.co_vip ? 'Còn hạn' : 'Hết hạn';
+      tdVip.append(nhanVip);
+
+      tr.append(tdMa, tdMo, tdDungCai, tdVip);
+      tbody.append(tr);
+    }
+
+    bang.append(thead, tbody);
+    cuon.append(bang);
+    cotTop.append(cuon);
+  }
+
+  // Bảng 2: 10 lượt kích hoạt gần nhất
+  const cotLuot = document.createElement('div');
+  cotLuot.className = 'cot-bang-chia-se';
+
+  const tdLuot = document.createElement('h4');
+  tdLuot.className = 'tieu-de-bang-chia-se';
+  tdLuot.textContent = '10 lượt kích hoạt gần nhất';
+  cotLuot.append(tdLuot);
+
+  const luot10 = Array.isArray(cs.luot_kich_hoat_gan_nhat)
+    ? cs.luot_kich_hoat_gan_nhat
+    : [];
+  if (luot10.length === 0) {
+    const trong = document.createElement('div');
+    trong.className = 'trong-chia-se-numi';
+    trong.textContent = 'Chưa có lượt kích hoạt nào trong khoảng thời gian này.';
+    cotLuot.append(trong);
+  } else {
+    const cuon = document.createElement('div');
+    cuon.className = 'khung-cuon-bang';
+
+    const bang = document.createElement('table');
+    bang.className = 'bang-chia-se-numi';
+
+    const thead = document.createElement('thead');
+    const trH = document.createElement('tr');
+    for (const tenCot of ['Thời gian', 'Mã ref', 'Trạng thái']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = tenCot;
+      trH.append(th);
+    }
+    thead.append(trH);
+
+    const tbody = document.createElement('tbody');
+    for (const item of luot10) {
+      const tr = document.createElement('tr');
+
+      const tdGio = document.createElement('td');
+      tdGio.textContent = item.tao_luc ? dinhDangThoiGianGopY(item.tao_luc) : '—';
+
+      const tdMa = document.createElement('td');
+      const code = document.createElement('code');
+      code.className = 'ma-don-code';
+      code.textContent = item.ma_ref || '—';
+      tdMa.append(code);
+
+      const tt = item.trang_thai || '';
+      const tdTt = document.createElement('td');
+      const nhanTt = document.createElement('span');
+      const lopTt = tt === 'da_dung' ? ' da-dung' : tt === 'da_cai' ? ' da-cai' : '';
+      nhanTt.className = `nhan-tt-chia-se${lopTt}`;
+      nhanTt.textContent = NHAN_TRANG_THAI_CHIA_SE[tt] || tt || '—';
+      tdTt.append(nhanTt);
+
+      tr.append(tdGio, tdMa, tdTt);
+      tbody.append(tr);
+    }
+
+    bang.append(thead, tbody);
+    cuon.append(bang);
+    cotLuot.append(cuon);
+  }
+
+  luoiBang.append(cotTop, cotLuot);
+  khung.append(luoiBang);
+
+  phanTu.noiDungChiaSeNumi.append(khung);
 }
 
 function dinhDangTien(soTien) {

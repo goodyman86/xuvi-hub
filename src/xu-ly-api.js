@@ -8,6 +8,7 @@ import {
 } from './co-so-du-lieu.js';
 import {
   layDuLieuNumi,
+  layThongKeChiaSeNumi,
   taoUrlXemDayDuNumi,
   thucHienThaoTacNumi,
   traDonNumi,
@@ -235,14 +236,26 @@ export default {
         );
       }
 
+      // GET /api/numi/chia-se?loc=hom_nay|7_ngay|30_ngay|tat_ca — thống kê Chia sẻ & VIP 7 ngày từ Numi
+      if (duongDan === '/api/numi/chia-se' && phuongThuc === 'GET') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const loc = url.searchParams.get('loc') || 'tat_ca';
+        const chiaSeNumi = await layThongKeChiaSeNumi(env, loc);
+        return phanHoiJson({ ok: true, chia_se_numi: chiaSeNumi }, 200);
+      }
+
       // GET /api/tong-hop (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
       if (duongDan === '/api/tong-hop' && phuongThuc === 'GET') {
         const loiXacThuc = await kiemTraQuyenAdmin(request, env);
         if (loiXacThuc) return loiXacThuc;
 
-        const [tongHop, duLieuNumi] = await Promise.all([
+        const locChiaSe = url.searchParams.get('loc_chia_se') || 'tat_ca';
+        const [tongHop, duLieuNumi, chiaSeNumi] = await Promise.all([
           layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
           layDuLieuNumi(env),
+          layThongKeChiaSeNumi(env, locChiaSe),
         ]);
 
         let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -263,6 +276,7 @@ export default {
             don_numi: duLieuNumi.don_numi,
             gop_y_numi: duLieuNumi.gop_y_numi,
             thong_ke_numi: thongKeNumi,
+            chia_se_numi: chiaSeNumi,
           },
           200
         );

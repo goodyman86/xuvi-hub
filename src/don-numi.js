@@ -558,6 +558,145 @@ export async function layThongTinDonNumi(env, fetchImpl = fetch) {
   return don_numi;
 }
 
+export const LOC_CHIA_SE_HOP_LE = ['hom_nay', '7_ngay', '30_ngay', 'tat_ca'];
+
+/**
+ * Chuẩn hóa mã bộ lọc thời gian cho thống kê Chia sẻ & VIP 7 ngày của Numi.
+ * @param {string} [loc]
+ */
+export function chuanHoaLocChiaSe(loc) {
+  const chuan = String(loc || '').trim().toLowerCase();
+  return LOC_CHIA_SE_HOP_LE.includes(chuan) ? chuan : 'tat_ca';
+}
+
+/**
+ * Lấy thống kê Chia sẻ & VIP 7 ngày trực tiếp từ Worker Numi (/api/admin/chia-se).
+ * Tái sử dụng env.NUMI_ADMIN_KEY phía server, không lộ key ra trình duyệt và không làm sập các mục khác nếu lỗi.
+ * @param {{ NUMI_ADMIN_KEY?: string, NUMI_BYPASS_KEY?: string, NUMI_ORIGIN?: string, NUMI?: { fetch: typeof fetch } }} env
+ * @param {string} [loc='tat_ca']
+ * @param {typeof fetch} [fetchImpl=fetch]
+ */
+export async function layThongKeChiaSeNumi(env, loc = 'tat_ca', fetchImpl = fetch) {
+  const locChuan = chuanHoaLocChiaSe(loc);
+  const origin = (env.NUMI_ORIGIN || NUMI_ORIGIN).replace(/\/+$/, '');
+  const adminKey = typeof env.NUMI_ADMIN_KEY === 'string' ? env.NUMI_ADMIN_KEY.trim() : '';
+
+  if (!adminKey) {
+    return {
+      ok: false,
+      da_cau_hinh: false,
+      loc: locChuan,
+      loi: 'Chưa cấu hình biến bí mật NUMI_ADMIN_KEY trên Worker.',
+    };
+  }
+
+  try {
+    const goiNumi =
+      fetchImpl === fetch && env.NUMI && typeof env.NUMI.fetch === 'function'
+        ? (url, init) => env.NUMI.fetch(url, init)
+        : fetchImpl;
+    const cookieVal = await taoCookieHopThuNumi(adminKey);
+    const phanHoi = await goiNumi(
+      `${origin}/api/admin/chia-se?loc=${encodeURIComponent(locChuan)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${adminKey}`,
+          Cookie: `numi_ht=${cookieVal}`,
+          Accept: 'application/json',
+        },
+      }
+    );
+
+    if (!phanHoi.ok) {
+      let loiChiTiet = `Numi phản hồi mã ${phanHoi.status}.`;
+      try {
+        const bodyLoi = await phanHoi.json();
+        if (bodyLoi && typeof bodyLoi.error === 'string' && bodyLoi.error.trim()) {
+          loiChiTiet = bodyLoi.error.trim();
+        }
+      } catch {
+        // Giữ thông báo lỗi theo mã HTTP
+      }
+      console.error(
+        JSON.stringify({
+          message: 'loi_lay_chia_se_numi',
+          status: phanHoi.status,
+          loc: locChuan,
+          error: loiChiTiet,
+        })
+      );
+      return {
+        ok: false,
+        da_cau_hinh: true,
+        loc: locChuan,
+        loi: loiChiTiet,
+      };
+    }
+
+    const duLieu = await phanHoi.json().catch(() => null);
+    if (!duLieu || typeof duLieu !== 'object' || duLieu.ok === false) {
+      const loiApi =
+        duLieu && typeof duLieu.error === 'string' && duLieu.error.trim()
+          ? duLieu.error.trim()
+          : 'Dữ liệu Chia sẻ & VIP 7 ngày từ Numi chưa hợp lệ.';
+      console.error(
+        JSON.stringify({
+          message: 'loi_lay_chia_se_numi',
+          loc: locChuan,
+          error: loiApi,
+        })
+      );
+      return {
+        ok: false,
+        da_cau_hinh: true,
+        loc: locChuan,
+        loi: loiApi,
+      };
+    }
+
+    const topMa = Array.isArray(duLieu.top_10_ma_ref) ? duLieu.top_10_ma_ref.slice(0, 5) : [];
+    const luotGanNhat = Array.isArray(duLieu.luot_kich_hoat_gan_nhat)
+      ? duLieu.luot_kich_hoat_gan_nhat.slice(0, 10)
+      : [];
+
+    return {
+      ok: true,
+      da_cau_hinh: true,
+      chua_cau_hinh: Boolean(duLieu.chua_cau_hinh),
+      loc: chuanHoaLocChiaSe(duLieu.loc || locChuan),
+      trang_thai_ct: duLieu.trang_thai_ct || null,
+      tu_ngay: duLieu.tu_ngay || null,
+      den_ngay: duLieu.den_ngay || null,
+      tong_ma_ref: Number(duLieu.tong_ma_ref) || 0,
+      tong_mo_link: Number(duLieu.tong_mo_link) || 0,
+      tong_da_dung: Number(duLieu.tong_da_dung) || 0,
+      tong_da_cai: Number(duLieu.tong_da_cai) || 0,
+      tong_thiet_bi_vip_con_han: Number(duLieu.tong_thiet_bi_vip_con_han) || 0,
+      ty_le_chuyen_doi:
+        duLieu.ty_le_chuyen_doi === null || duLieu.ty_le_chuyen_doi === undefined
+          ? 0
+          : Number(duLieu.ty_le_chuyen_doi) || 0,
+      top_5_ma_ref: topMa,
+      luot_kich_hoat_gan_nhat: luotGanNhat,
+    };
+  } catch (loi) {
+    console.error(
+      JSON.stringify({
+        message: 'loi_lay_chia_se_numi',
+        loc: locChuan,
+        error: loi instanceof Error ? loi.message : String(loi),
+      })
+    );
+    return {
+      ok: false,
+      da_cau_hinh: true,
+      loc: locChuan,
+      loi: 'Tạm thời chưa kết nối được tới API Chia sẻ & VIP 7 ngày của Numi.',
+    };
+  }
+}
+
 /**
  * Tạo URL mở khóa bản đầy đủ Numi qua /api/admin-bypass (chỉ gọi từ phía server).
  * @param {{ NUMI_BYPASS_KEY?: string, NUMI_ORIGIN?: string }} env
