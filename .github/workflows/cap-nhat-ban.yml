@@ -22,11 +22,11 @@ jobs:
         with:
           ref: main
 
-      - name: Tao ma phien ban moi (ddmmyyyy-hhmmss)
+      - name: Tao ma phien ban moi (16 ky tu hex)
         run: |
-          VER="$(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M%S')-${GITHUB_SHA::6}"
-          echo "$VER" > public/ban.txt
-          echo "export const BAN = '$VER';" > public/ban.js
+          VER="${GITHUB_SHA::16}"
+          printf "%s" "$VER" > public/ban.txt
+          echo "export const VERSION = '$VER';" > public/ban.js
           echo "Phien ban moi: $VER"
 
       - name: Commit ban.txt va ban.js
