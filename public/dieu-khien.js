@@ -1786,3 +1786,317 @@ phanTu.formDangNhap.addEventListener('submit', async (suKien) => {
 
 /* --- Khởi chạy: tự kiểm tra phiên đăng nhập qua HttpOnly cookie --- */
 taiDuLieu(true);
+/* =========================================================
+   NÂNG CẤP WORKSPACE TAB, ĐIỀU HƯỚNG ↗ & BOTTOM NAV MOBILE
+   ========================================================= */
+
+let tabWorkspaceHienTai = 'tong_quan';
+
+function layKhuNumiChinh() {
+  return (
+    phanTu.noiDungDonNumi?.closest('.khu-vuc') ||
+    phanTu.noiDungThongKeNumi?.closest('.khu-vuc') ||
+    phanTu.noiDungDonNumi
+  );
+}
+
+function apDungTabWorkspace(maTab, cuonDenMuc = null) {
+  tabWorkspaceHienTai = maTab;
+
+  // Cập nhật trạng thái nút trên thanh Workspace
+  document.querySelectorAll('.nut-workspace').forEach((nut) => {
+    const chon = nut.dataset.tab === maTab;
+    nut.classList.toggle('dang-chon', chon);
+    nut.setAttribute('aria-selected', String(chon));
+  });
+
+  // Cập nhật thanh đáy Mobile
+  document.querySelectorAll('.nut-day-mobile').forEach((nut) => {
+    const khop =
+      (maTab === 'tong_quan' && nut.dataset.nav === 'tong_quan') ||
+      (maTab === 'numi' && nut.dataset.nav === 'don_ncf') ||
+      (cuonDenMuc === 'gop_y' && nut.dataset.nav === 'gop_y');
+    nut.classList.toggle('dang-chon', khop);
+  });
+
+  const khuDuAn = phanTu.luoiDuAn?.closest('.khu-vuc');
+  const khuNumi = layKhuNumiChinh();
+
+  if (maTab === 'tong_quan') {
+    khuDuAn?.classList.remove('an-theo-tab');
+    khuNumi?.classList.remove('an-theo-tab');
+    if (trangThai.duLieu) {
+      phanTu.luoiDuAn.querySelectorAll('.the-du-an').forEach((the) => {
+        the.classList.remove('an-theo-tab');
+      });
+    }
+  } else {
+    khuDuAn?.classList.remove('an-theo-tab');
+    if (khuNumi) {
+      khuNumi.classList.toggle('an-theo-tab', maTab !== 'numi');
+    }
+    if (trangThai.duLieu) {
+      const dsDuAn = trangThai.duLieu.du_an || [];
+      phanTu.luoiDuAn.querySelectorAll('.the-du-an').forEach((the, idx) => {
+        const duAn = dsDuAn[idx];
+        the.classList.toggle('an-theo-tab', Boolean(duAn && duAn.id !== maTab));
+      });
+      // Tự động lọc góp ý theo đúng dự án khi mở tab của dự án đó
+      trangThai.boLoc = maTab;
+      veBoLocGopY();
+      veDanhSachGopY();
+    }
+  }
+
+  // Cuộn mượt tới đúng mục nếu có yêu cầu
+  if (cuonDenMuc === 'du_an') {
+    khuDuAn?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (cuonDenMuc === 'don_ncf') {
+    phanTu.noiDungDonNumi?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (cuonDenMuc === 'gop_y') {
+    phanTu.khuGopY?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+function khoiTaoThanhWorkspace() {
+  if (!trangThai.duLieu || document.getElementById('thanh-workspace')) return;
+  const luoiSoLieu = phanTu.soHomNay?.closest('.luoi-so-lieu');
+  if (!luoiSoLieu || !luoiSoLieu.parentNode) return;
+
+  const thanh = document.createElement('nav');
+  thanh.id = 'thanh-workspace';
+  thanh.className = 'thanh-workspace';
+  thanh.setAttribute('role', 'tablist');
+  thanh.setAttribute('aria-label', 'Chuyển không gian dự án');
+
+  const cacTab = [
+    { ma: 'tong_quan', ten: 'Tổng quan', mau: null },
+    ...(trangThai.duLieu.du_an || []).map((d) => ({
+      ma: d.id,
+      ten: d.ten,
+      mau: d.mau,
+    })),
+  ];
+
+  for (const t of cacTab) {
+    const nut = document.createElement('button');
+    nut.type = 'button';
+    nut.role = 'tab';
+    nut.dataset.tab = t.ma;
+    nut.className = `nut-workspace${t.ma === tabWorkspaceHienTai ? ' dang-chon' : ''}`;
+    if (t.mau) {
+      nut.dataset.mau = t.mau;
+      nut.style.setProperty('--mau-tab', t.mau);
+      const cham = document.createElement('span');
+      cham.className = 'cham-nho';
+      cham.style.backgroundColor = t.mau;
+      cham.setAttribute('aria-hidden', 'true');
+      nut.append(cham);
+    }
+    nut.append(document.createTextNode(t.ten));
+    nut.addEventListener('click', () => {
+      if (t.ma === 'tong_quan') {
+        trangThai.boLoc = 'tat_ca';
+        veBoLocGopY();
+        veDanhSachGopY();
+      }
+      apDungTabWorkspace(t.ma);
+    });
+    thanh.append(nut);
+  }
+
+  luoiSoLieu.parentNode.insertBefore(thanh, luoiSoLieu);
+}
+
+function ganDieuHuongBonTheTongQuan() {
+  const cauHinh = [
+    {
+      el: phanTu.soHomNay?.closest('.o-so'),
+      hanhDong: () => apDungTabWorkspace('tong_quan', 'du_an'),
+    },
+    {
+      el: phanTu.soBayNgay?.closest('.o-so'),
+      hanhDong: () => apDungTabWorkspace('tong_quan', 'du_an'),
+    },
+    {
+      el: phanTu.soChoXem?.closest('.o-so'),
+      hanhDong: () => {
+        trangThai.boLoc = 'cho_xem';
+        veBoLocGopY();
+        veDanhSachGopY();
+        apDungTabWorkspace('tong_quan', 'gop_y');
+      },
+    },
+    {
+      el: phanTu.soDuAn?.closest('.o-so'),
+      hanhDong: () => apDungTabWorkspace('tong_quan', 'du_an'),
+    },
+  ];
+
+  for (const item of cauHinh) {
+    if (!item.el || item.el.dataset.daGanLink) continue;
+    item.el.dataset.daGanLink = '1';
+    item.el.classList.add('co-link');
+    item.el.setAttribute('role', 'button');
+    item.el.setAttribute('tabindex', '0');
+    item.el.addEventListener('click', item.hanhDong);
+    item.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        item.hanhDong();
+      }
+    });
+  }
+}
+
+function khoiTaoThanhDayMobile() {
+  if (document.getElementById('thanh-day-mobile')) return;
+
+  const nav = document.createElement('nav');
+  nav.id = 'thanh-day-mobile';
+  nav.className = 'thanh-day-mobile';
+  nav.setAttribute('aria-label', 'Điều hướng nhanh trên điện thoại');
+
+  const muc = [
+    {
+      id: 'tong_quan',
+      bieuTuong: '⊞',
+      nhan: 'Tổng quan',
+      click: () => {
+        trangThai.boLoc = 'tat_ca';
+        veBoLocGopY();
+        veDanhSachGopY();
+        apDungTabWorkspace('tong_quan');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+    },
+    {
+      id: 'don_ncf',
+      bieuTuong: '▤',
+      nhan: 'Đơn NCF',
+      click: () => apDungTabWorkspace('numi', 'don_ncf'),
+    },
+    {
+      id: 'gop_y',
+      bieuTuong: '✉',
+      nhan: 'Góp ý',
+      click: () => {
+        trangThai.boLoc = 'cho_xem';
+        veBoLocGopY();
+        veDanhSachGopY();
+        apDungTabWorkspace(tabWorkspaceHienTai, 'gop_y');
+      },
+    },
+    {
+      id: 'cai_dat',
+      bieuTuong: '◐',
+      nhan: 'Nền màu',
+      click: () => doiCheDoMau(),
+    },
+  ];
+
+  for (const m of muc) {
+    const nut = document.createElement('button');
+    nut.type = 'button';
+    nut.dataset.nav = m.id;
+    nut.className = `nut-day-mobile${m.id === 'tong_quan' ? ' dang-chon' : ''}`;
+
+    const icon = document.createElement('span');
+    icon.className = 'bieu-tuong-day';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = m.bieuTuong;
+
+    const nhan = document.createElement('span');
+    nhan.textContent = m.nhan;
+
+    nut.append(icon, nhan);
+
+    if (m.id === 'gop_y') {
+      const badge = document.createElement('span');
+      badge.id = 'cham-dem-gop-y-mobile';
+      badge.className = 'cham-dem-mobile an';
+      badge.textContent = '0';
+      nut.append(badge);
+    }
+
+    nut.addEventListener('click', m.click);
+    nav.append(nut);
+  }
+
+  document.body.append(nav);
+}
+
+function capNhatNhanMauFilterVaNgay() {
+  if (!trangThai.duLieu) return;
+  const dsDuAn = trangThai.duLieu.du_an || [];
+  const banDoTheoTen = new Map(dsDuAn.map((d) => [d.ten, d]));
+
+  // 1. Gắn thuộc tính màu cho các nút lọc Hộp thư góp ý
+  phanTu.boLocGopY?.querySelectorAll('.nut-loc').forEach((nut) => {
+    const ten = nut.textContent.trim();
+    const duAn = banDoTheoTen.get(ten);
+    if (duAn) {
+      nut.dataset.mau = duAn.mau;
+      nut.style.setProperty('--mau-loc', duAn.mau);
+    }
+  });
+
+  // 2. Gắn nhãn đếm màu từng dự án lên mỗi dòng tiêu đề ngày trong Hộp thư góp ý
+  const cacNhomNgay = gomGopYTheoNgay(layGopYDaLoc());
+  const banDoDuAn = new Map(dsDuAn.map((d) => [d.id, d]));
+
+  phanTu.danhSachGopY?.querySelectorAll('.gom-ngay-gop-y').forEach((el, idx) => {
+    const nhom = cacNhomNgay[idx];
+    const thongKeEl = el.querySelector('.thong-ke-ngay-gop-y');
+    if (!nhom || !thongKeEl) return;
+
+    thongKeEl.querySelectorAll('.nhan-dem-du-an-ngay').forEach((cu) => cu.remove());
+
+    const demTheoDuAn = new Map();
+    for (const item of nhom.danhSach) {
+      demTheoDuAn.set(item.project_id, (demTheoDuAn.get(item.project_id) || 0) + 1);
+    }
+
+    const diemChen = thongKeEl.firstChild;
+    for (const [projectId, soLuong] of demTheoDuAn.entries()) {
+      const duAn = banDoDuAn.get(projectId);
+      if (!duAn) continue;
+      const badge = document.createElement('span');
+      badge.className = 'nhan-dem-du-an-ngay';
+      badge.style.setProperty('--mau-du-an', duAn.mau);
+
+      const cham = document.createElement('span');
+      cham.className = 'cham-nho';
+      cham.style.backgroundColor = duAn.mau;
+      cham.setAttribute('aria-hidden', 'true');
+
+      badge.append(cham, document.createTextNode(`${duAn.ten} (${soLuong})`));
+      thongKeEl.insertBefore(badge, diemChen);
+    }
+  });
+
+  // 3. Cập nhật chấm đếm số góp ý chờ xem trên thanh đáy Mobile
+  const badgeMobile = document.getElementById('cham-dem-gop-y-mobile');
+  if (badgeMobile) {
+    const choXem = trangThai.duLieu.tong_quan?.gop_y_cho_xem || 0;
+    badgeMobile.textContent = String(choXem);
+    badgeMobile.classList.toggle('an', choXem <= 0);
+  }
+}
+
+// Bọc lại veToanBoGiaoDien & veDanhSachGopY để tự đồng bộ mỗi lần render
+const _veToanBoGoc = veToanBoGiaoDien;
+veToanBoGiaoDien = function veToanBoNangCap() {
+  _veToanBoGoc();
+  khoiTaoThanhWorkspace();
+  ganDieuHuongBonTheTongQuan();
+  khoiTaoThanhDayMobile();
+  capNhatNhanMauFilterVaNgay();
+  apDungTabWorkspace(tabWorkspaceHienTai);
+};
+
+const _veDanhSachGopYGoc = veDanhSachGopY;
+veDanhSachGopY = function veDanhSachGopYNangCap() {
+  _veDanhSachGopYGoc();
+  capNhatNhanMauFilterVaNgay();
+};
