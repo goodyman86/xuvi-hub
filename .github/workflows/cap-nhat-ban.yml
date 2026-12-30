@@ -1,4 +1,4 @@
-name: Tu dong cap nhat phien ban
+name: Cap nhat phien ban XuVi Hub
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'public/**'
+      - 'src/**'
       - '!public/ban.txt'
       - '!public/ban.js'
 
@@ -13,30 +14,29 @@ permissions:
   contents: write
 
 jobs:
-  build-version:
+  cap-nhat-ban:
     runs-on: ubuntu-latest
     steps:
-      - name: Tai ma nguon
+      - name: Lay ma nguon
         uses: actions/checkout@v4
         with:
           ref: main
 
-      - name: Cai Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Chay version:build
-        run: npm run version:build
-
-      - name: Commit neu co thay doi
+      - name: Tao ma phien ban moi (ddmmyyyy-hhmmss)
         run: |
-          if git diff --quiet public/ban.txt public/ban.js; then
-            echo "Khong co thay doi moi."
-            exit 0
-          fi
+          VER="$(TZ=Asia/Ho_Chi_Minh date +'%d%m%Y-%H%M%S')-${GITHUB_SHA::6}"
+          echo "$VER" > public/ban.txt
+          echo "export const BAN = '$VER';" > public/ban.js
+          echo "Phien ban moi: $VER"
+
+      - name: Commit ban.txt va ban.js
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/ban.txt public/ban.js
-          git commit -m "chore: tu dong cap nhat ban.txt & ban.js [skip ci]"
-          git push origin main
+          if git diff --cached --quiet; then
+            echo "Khong co thay doi."
+          else
+            git commit -m "Cap nhat ma phien ban tu dong [skip ci]"
+            git push
+          fi
