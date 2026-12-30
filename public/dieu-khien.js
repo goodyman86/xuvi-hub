@@ -278,7 +278,7 @@ const LOC_CHIA_SE_NUMI = [
   { ma: 'hom_nay', nhan: 'Hôm nay' },
   { ma: '7_ngay', nhan: '7 ngày' },
   { ma: '30_ngay', nhan: '30 ngày' },
-  { ma: 'tat_ca', nhan: `Tất cả (${(donNumi.danh_sach || []).length})` },
+  { ma: 'tat_ca', nhan: 'Tất cả' },
 ];
 
 const NHAN_TRANG_THAI_CHIA_SE = {
