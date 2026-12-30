@@ -1,4 +1,5 @@
 import { DANH_SACH_DU_AN, TRANG_THAI_GOP_Y, timDuAnTheoId } from './cau-hinh-du-an.js';
+import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
   capNhatVaSoSanhXemDuNumi,
@@ -246,16 +247,26 @@ export default {
         return phanHoiJson({ ok: true, chia_se_numi: chiaSeNumi }, 200);
       }
 
+// GET /api/cf-analytics — số liệu Cloudflare Web Analytics cho SignVN & Lumen VN
+      if (duongDan === '/api/cf-analytics' && phuongThuc === 'GET') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const ketQua = await layThongKeCloudflarePhu(env);
+        return phanHoiJson(ketQua, 200);
+      }
+
       // GET /api/tong-hop (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
       if (duongDan === '/api/tong-hop' && phuongThuc === 'GET') {
         const loiXacThuc = await kiemTraQuyenAdmin(request, env);
         if (loiXacThuc) return loiXacThuc;
 
         const locChiaSe = url.searchParams.get('loc_chia_se') || 'tat_ca';
-        const [tongHop, duLieuNumi, chiaSeNumi] = await Promise.all([
+        const [tongHop, duLieuNumi, chiaSeNumi, cfPhu] = await Promise.all([
           layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
           layDuLieuNumi(env),
           layThongKeChiaSeNumi(env, locChiaSe),
+          layThongKeCloudflarePhu(env),
         ]);
 
         let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -277,6 +288,7 @@ export default {
             gop_y_numi: duLieuNumi.gop_y_numi,
             thong_ke_numi: thongKeNumi,
             chia_se_numi: chiaSeNumi,
+            cf_analytics_phu: cfPhu,
           },
           200
         );
