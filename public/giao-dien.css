@@ -405,6 +405,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  height: 100%;
   padding: 16px;
   border-radius: var(--bo-goc);
   border: 1px solid var(--vien);
@@ -575,11 +576,21 @@ input:focus-visible {
   margin-bottom: 6px;
 }
 
+.tom-tat-truy-cap {
+  cursor: help;
+}
+
+.cuoi-the-du-an {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: auto;
+}
+
 .chan-the-du-an {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
 }
 
 .chan-the-du-an .nut-lien-ket,

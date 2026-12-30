@@ -748,6 +748,29 @@ function veLuoiDuAn() {
       dongDon.append(benTrai, benPhai);
     }
 
+    // Dòng Người truy cập (X đang xem · Y lượt ghé thăm tất cả) riêng cho thẻ Numi
+    let dongTruyCap = null;
+    if (duAn.id === 'numi') {
+      const truyCap = trangThai.duLieu.thong_ke_numi?.nguoi_truy_cap;
+      if (truyCap) {
+        dongTruyCap = document.createElement('div');
+        dongTruyCap.className = 'tom-tat-don-the tom-tat-truy-cap';
+        dongTruyCap.title = 'Một lượt được tính khi khách ở lại đủ 2 phút.';
+
+        const benTrai = document.createElement('span');
+        const soDangXem = document.createElement('strong');
+        soDangXem.textContent = dinhDangSo.format(truyCap.dang_xem || 0);
+        benTrai.append(soDangXem, document.createTextNode(' đang xem'));
+
+        const benPhai = document.createElement('span');
+        const soTongGhe = document.createElement('strong');
+        soTongGhe.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
+        benPhai.append(soTongGhe, document.createTextNode(' lượt ghé thăm tất cả'));
+
+        dongTruyCap.append(benTrai, benPhai);
+      }
+    }
+
     // Bảng Cloudflare Web Analytics dùng chung cho cả 3 thẻ (Numi, SignVN, Lumen VN)
     let hopCfThe = null;
     if (duAn.id === 'numi') {
@@ -815,10 +838,15 @@ function veLuoiDuAn() {
       chanThe.append(nutDayDu);
     }
 
+    const cuoiThe = document.createElement('div');
+    cuoiThe.className = 'cuoi-the-du-an';
+    if (hopCfThe) cuoiThe.append(hopCfThe);
+    cuoiThe.append(chanThe);
+
     const cacPhan = [dauThe, chiSo, khungBieuDo];
     if (dongDon) cacPhan.push(dongDon);
-    if (hopCfThe) cacPhan.push(hopCfThe);
-    cacPhan.push(chanThe);
+    if (dongTruyCap) cacPhan.push(dongTruyCap);
+    cacPhan.push(cuoiThe);
     the.append(...cacPhan);
     phanTu.luoiDuAn.append(the);
   }
@@ -914,49 +942,9 @@ function veKhuThongKeNumi() {
   const thongKe = trangThai.duLieu.thong_ke_numi;
   if (!donNumi || donNumi.loi || !thongKe) return;
 
-  const {
-    nguoi_truy_cap: truyCap,
-    xem_du: xemDu,
-  } = thongKe;
+  const { xem_du: xemDu } = thongKe;
 
-  if (!truyCap && !xemDu) return;
-
-  // Thẻ Người truy cập (trải rộng full width sau khi chuyển Cloudflare Web Analytics lên thẻ Numi)
-  if (truyCap) {
-    const luoi = document.createElement('div');
-    luoi.className = 'luoi-thong-ke-numi';
-
-    const the = document.createElement('article');
-    the.className = 'the-thong-ke-numi';
-
-    const tieuDe = document.createElement('div');
-    tieuDe.className = 'tieu-de-the-numi';
-    tieuDe.textContent = 'Người truy cập';
-
-    const chiSo = document.createElement('div');
-    chiSo.className = 'chi-so-the-numi';
-
-    const soChinh = document.createElement('strong');
-    soChinh.textContent = dinhDangSo.format(truyCap.dang_xem || 0);
-    const nhanChinh = document.createElement('span');
-    nhanChinh.textContent = 'đang xem';
-    chiSo.append(soChinh, nhanChinh);
-
-    const dongPhu = document.createElement('div');
-    dongPhu.className = 'dong-phu-numi';
-    const soTong = document.createElement('strong');
-    soTong.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
-    dongPhu.append(soTong, document.createTextNode(' lượt ghé thăm tất cả'));
-
-    const ghiChu = document.createElement('p');
-    ghiChu.className = 'ghi-chu-the-numi';
-    ghiChu.textContent = 'Một lượt được tính khi khách ở lại đủ 2 phút.';
-
-    the.append(tieuDe, chiSo, dongPhu, ghiChu);
-    luoi.append(the);
-
-    phanTu.noiDungThongKeNumi.append(luoi);
-  }
+  if (!xemDu) return;
 
   // Bảng Nút "Xem bản đầy đủ" kèm biểu tượng tăng/giảm so với ngày hôm qua
   if (xemDu && Array.isArray(xemDu.danh_sach) && xemDu.danh_sach.length > 0) {
