@@ -1,6 +1,6 @@
 /**
  * Kéo số liệu Cloudflare Web Analytics (Visits / Page views) cho SignVN và Lumen VN
- * qua GraphQL API, có cache 5 phút trong bộ nhớ Worker.
+ * qua GraphQL API (lọc theo requestHost), có cache 5 phút trong bộ nhớ Worker.
  */
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -35,17 +35,17 @@ function taoMocThoiGianVN() {
 }
 
 /**
- * Gọi Cloudflare GraphQL API cho một khoảng thời gian.
+ * Gọi Cloudflare GraphQL API cho một khoảng thời gian theo requestHost.
  */
-async function goiGraphQLMotMoc(env, siteTag, since, until) {
+async function goiGraphQLMotMoc(env, host, since, until) {
   const query = `
-    query ($accountTag: string!, $siteTag: string!, $since: Time!, $until: Time!) {
+    query ($accountTag: string!, $host: string!, $since: Time!, $until: Time!) {
       viewer {
         accounts(filter: { accountTag: $accountTag }) {
           rumPageloadEventsAdaptiveGroups(
             filter: {
               AND: [
-                { siteTag: $siteTag }
+                { requestHost: $host }
                 { datetime_geq: $since, datetime_leq: $until }
               ]
             }
@@ -71,7 +71,7 @@ async function goiGraphQLMotMoc(env, siteTag, since, until) {
       query,
       variables: {
         accountTag: env.CF_ACCOUNT_ID,
-        siteTag: String(siteTag).trim(),
+        host,
         since,
         until,
       },
@@ -101,25 +101,24 @@ async function goiGraphQLMotMoc(env, siteTag, since, until) {
 }
 
 /**
- * Lấy số liệu 3 mốc (Hôm nay, 7 ngày qua, 30 ngày qua) cho 1 siteTag.
+ * Lấy số liệu 3 mốc (Hôm nay, 7 ngày qua, 30 ngày qua) cho 1 host.
  */
-async function layThongKeMotSite(env, siteTag) {
-  if (!siteTag) {
+async function layThongKeMotSite(env, host) {
+  if (!host) {
     return { da_cau_hinh: false };
   }
 
-  const maSach = String(siteTag).trim();
   const bayGio = Date.now();
-  const banCache = boNhoCache.get(maSach);
+  const banCache = boNhoCache.get(host);
   if (banCache && bayGio - banCache.luc < CACHE_TTL_MS) {
     return banCache.duLieu;
   }
 
   const moc = taoMocThoiGianVN();
   const [homNay, bayNgay, baMuoiNgay] = await Promise.all([
-    goiGraphQLMotMoc(env, maSach, moc.hom_nay, moc.until),
-    goiGraphQLMotMoc(env, maSach, moc.bay_ngay, moc.until),
-    goiGraphQLMotMoc(env, maSach, moc.ba_muoi_ngay, moc.until),
+    goiGraphQLMotMoc(env, host, moc.hom_nay, moc.until),
+    goiGraphQLMotMoc(env, host, moc.bay_ngay, moc.until),
+    goiGraphQLMotMoc(env, host, moc.ba_muoi_ngay, moc.until),
   ]);
 
   const duLieu = {
@@ -130,7 +129,7 @@ async function layThongKeMotSite(env, siteTag) {
     ba_muoi_ngay: baMuoiNgay,
   };
 
-  boNhoCache.set(maSach, { luc: bayGio, duLieu });
+  boNhoCache.set(host, { luc: bayGio, duLieu });
   return duLieu;
 }
 
@@ -149,8 +148,8 @@ export async function layThongKeCloudflarePhu(env) {
 
   try {
     const [signvn, lumen] = await Promise.all([
-      layThongKeMotSite(env, env.CF_SITE_TAG_SIGNVN),
-      layThongKeMotSite(env, env.CF_SITE_TAG_LUMEN),
+      layThongKeMotSite(env, 'signvn.goodyman86-a14.workers.dev'),
+      layThongKeMotSite(env, 'gio-le.goodyman86-a14.workers.dev'),
     ]);
 
     return { ok: true, signvn, lumen };
