@@ -748,51 +748,37 @@ function veLuoiDuAn() {
       dongDon.append(benTrai, benPhai);
     }
 
-    // Bảng Cloudflare Web Analytics riêng cho thẻ SignVN và Lumen VN
-    const cfPhu = trangThai.duLieu.cf_analytics_phu;
-    const duLieuCfThe =
-      duAn.id === 'signvn' ? cfPhu?.signvn : duAn.id === 'lumenvn' ? cfPhu?.lumen : null;
-
-    if (duLieuCfThe?.da_cau_hinh) {
-      dongDon = document.createElement('div');
-      dongDon.className = 'hop-cf-the';
-
-      const tieuDeCf = document.createElement('div');
-      tieuDeCf.className = 'tieu-de-cf-the';
-      tieuDeCf.textContent = 'Cloudflare Web Analytics';
-
-      const bangCf = document.createElement('table');
-      bangCf.className = 'bang-nho-numi';
-
-      const theadCf = document.createElement('thead');
-      const trHeadCf = document.createElement('tr');
-      for (const tenCot of ['', 'Visits', 'Page views']) {
-        const th = document.createElement('th');
-        th.scope = 'col';
-        th.textContent = tenCot;
-        trHeadCf.append(th);
+    // Bảng Cloudflare Web Analytics dùng chung cho cả 3 thẻ (Numi, SignVN, Lumen VN)
+    let hopCfThe = null;
+    if (duAn.id === 'numi') {
+      const waNumi = trangThai.duLieu.thong_ke_numi?.web_analytics;
+      if (waNumi && (waNumi.loi || (Array.isArray(waNumi.dong) && waNumi.dong.length > 0))) {
+        hopCfThe = taoHopCfAnalytics(waNumi.dong, waNumi.loi);
       }
-      theadCf.append(trHeadCf);
+    } else {
+      const cfPhu = trangThai.duLieu.cf_analytics_phu;
+      const duLieuCfThe =
+        duAn.id === 'signvn' ? cfPhu?.signvn : duAn.id === 'lumenvn' ? cfPhu?.lumen : null;
 
-      const tbodyCf = document.createElement('tbody');
-      for (const [nhan, muc] of [
-        ['Hôm nay', duLieuCfThe.hom_nay],
-        ['7 ngày qua', duLieuCfThe.bay_ngay],
-        ['30 ngày qua', duLieuCfThe.ba_muoi_ngay],
-      ]) {
-        const tr = document.createElement('tr');
-        const tdNhan = document.createElement('td');
-        tdNhan.textContent = nhan;
-        const tdV = document.createElement('td');
-        tdV.textContent = dinhDangSo.format(muc?.visits || 0);
-        const tdPv = document.createElement('td');
-        tdPv.textContent = dinhDangSo.format(muc?.page_views || 0);
-        tr.append(tdNhan, tdV, tdPv);
-        tbodyCf.append(tr);
+      if (duLieuCfThe?.da_cau_hinh) {
+        hopCfThe = taoHopCfAnalytics([
+          {
+            nhan: 'Hôm nay',
+            visits: duLieuCfThe.hom_nay?.visits || 0,
+            page_views: duLieuCfThe.hom_nay?.page_views || 0,
+          },
+          {
+            nhan: '7 ngày qua',
+            visits: duLieuCfThe.bay_ngay?.visits || 0,
+            page_views: duLieuCfThe.bay_ngay?.page_views || 0,
+          },
+          {
+            nhan: '30 ngày qua',
+            visits: duLieuCfThe.ba_muoi_ngay?.visits || 0,
+            page_views: duLieuCfThe.ba_muoi_ngay?.page_views || 0,
+          },
+        ]);
       }
-
-      bangCf.append(theadCf, tbodyCf);
-      dongDon.append(tieuDeCf, bangCf);
     }
 
     // Nút mở web thật + lọc góp ý dự án (+ nút Xem bản đầy đủ cho Numi)
@@ -829,13 +815,62 @@ function veLuoiDuAn() {
       chanThe.append(nutDayDu);
     }
 
-    if (dongDon) {
-      the.append(dauThe, chiSo, khungBieuDo, dongDon, chanThe);
-    } else {
-      the.append(dauThe, chiSo, khungBieuDo, chanThe);
-    }
+    const cacPhan = [dauThe, chiSo, khungBieuDo];
+    if (dongDon) cacPhan.push(dongDon);
+    if (hopCfThe) cacPhan.push(hopCfThe);
+    cacPhan.push(chanThe);
+    the.append(...cacPhan);
     phanTu.luoiDuAn.append(the);
   }
+}
+
+function taoHopCfAnalytics(danhSachDong, loi = '') {
+  const hop = document.createElement('div');
+  hop.className = 'hop-cf-the';
+
+  const tieuDeCf = document.createElement('div');
+  tieuDeCf.className = 'tieu-de-cf-the';
+  tieuDeCf.textContent = 'Cloudflare Web Analytics';
+  hop.append(tieuDeCf);
+
+  if (loi) {
+    const ghiChuLoi = document.createElement('p');
+    ghiChuLoi.className = 'ghi-chu-the-numi';
+    ghiChuLoi.textContent = loi;
+    hop.append(ghiChuLoi);
+    return hop;
+  }
+
+  const bangCf = document.createElement('table');
+  bangCf.className = 'bang-nho-numi';
+
+  const theadCf = document.createElement('thead');
+  const trHeadCf = document.createElement('tr');
+  for (const tenCot of ['', 'Visits', 'Page views']) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = tenCot;
+    trHeadCf.append(th);
+  }
+  theadCf.append(trHeadCf);
+
+  const tbodyCf = document.createElement('tbody');
+  for (const muc of danhSachDong || []) {
+    const tr = document.createElement('tr');
+    const tdNhan = document.createElement('td');
+    tdNhan.textContent = muc.nhan;
+    const tdV = document.createElement('td');
+    tdV.textContent = muc.visits === null || muc.visits === undefined ? '—' : dinhDangSo.format(muc.visits);
+    const tdPv = document.createElement('td');
+    tdPv.textContent =
+      muc.page_views === null || muc.page_views === undefined ? '—' : dinhDangSo.format(muc.page_views);
+    tr.append(tdNhan, tdV, tdPv);
+    tbodyCf.append(tr);
+  }
+
+  bangCf.append(theadCf, tbodyCf);
+  hop.append(bangCf);
+  return hop;
 }
 
 function laNgayHomQua(ngayKey, homNayKey) {
@@ -881,104 +916,44 @@ function veKhuThongKeNumi() {
 
   const {
     nguoi_truy_cap: truyCap,
-    web_analytics: wa,
     xem_du: xemDu,
   } = thongKe;
 
-  if (!truyCap && !wa && !xemDu) return;
+  if (!truyCap && !xemDu) return;
 
-  // Hàng 2 thẻ: Người truy cập, Cloudflare Web Analytics
-  if (truyCap || wa) {
+  // Thẻ Người truy cập (trải rộng full width sau khi chuyển Cloudflare Web Analytics lên thẻ Numi)
+  if (truyCap) {
     const luoi = document.createElement('div');
     luoi.className = 'luoi-thong-ke-numi';
 
-    if (truyCap) {
-      const the = document.createElement('article');
-      the.className = 'the-thong-ke-numi';
+    const the = document.createElement('article');
+    the.className = 'the-thong-ke-numi';
 
-      const tieuDe = document.createElement('div');
-      tieuDe.className = 'tieu-de-the-numi';
-      tieuDe.textContent = 'Người truy cập';
+    const tieuDe = document.createElement('div');
+    tieuDe.className = 'tieu-de-the-numi';
+    tieuDe.textContent = 'Người truy cập';
 
-      const chiSo = document.createElement('div');
-      chiSo.className = 'chi-so-the-numi';
+    const chiSo = document.createElement('div');
+    chiSo.className = 'chi-so-the-numi';
 
-      const soChinh = document.createElement('strong');
-      soChinh.textContent = dinhDangSo.format(truyCap.dang_xem || 0);
-      const nhanChinh = document.createElement('span');
-      nhanChinh.textContent = 'đang xem';
-      chiSo.append(soChinh, nhanChinh);
+    const soChinh = document.createElement('strong');
+    soChinh.textContent = dinhDangSo.format(truyCap.dang_xem || 0);
+    const nhanChinh = document.createElement('span');
+    nhanChinh.textContent = 'đang xem';
+    chiSo.append(soChinh, nhanChinh);
 
-      const dongPhu = document.createElement('div');
-      dongPhu.className = 'dong-phu-numi';
-      const soTong = document.createElement('strong');
-      soTong.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
-      dongPhu.append(soTong, document.createTextNode(' lượt ghé thăm tất cả'));
+    const dongPhu = document.createElement('div');
+    dongPhu.className = 'dong-phu-numi';
+    const soTong = document.createElement('strong');
+    soTong.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
+    dongPhu.append(soTong, document.createTextNode(' lượt ghé thăm tất cả'));
 
-      const ghiChu = document.createElement('p');
-      ghiChu.className = 'ghi-chu-the-numi';
-      ghiChu.textContent = 'Một lượt được tính khi khách ở lại đủ 2 phút.';
+    const ghiChu = document.createElement('p');
+    ghiChu.className = 'ghi-chu-the-numi';
+    ghiChu.textContent = 'Một lượt được tính khi khách ở lại đủ 2 phút.';
 
-      the.append(tieuDe, chiSo, dongPhu, ghiChu);
-      luoi.append(the);
-    }
-
-    if (wa) {
-      const the = document.createElement('article');
-      the.className = 'the-thong-ke-numi the-wa-numi';
-
-      const tieuDe = document.createElement('div');
-      tieuDe.className = 'tieu-de-the-numi';
-      tieuDe.textContent = 'Cloudflare Web Analytics';
-
-      the.append(tieuDe);
-
-      if (wa.loi) {
-        const loi = document.createElement('p');
-        loi.className = 'ghi-chu-the-numi';
-        loi.textContent = wa.loi;
-        the.append(loi);
-      } else if (wa.dong && wa.dong.length > 0) {
-        const bang = document.createElement('table');
-        bang.className = 'bang-nho-numi';
-
-        const thead = document.createElement('thead');
-        const trHead = document.createElement('tr');
-        for (const tenCot of ['', 'Visits', 'Page views']) {
-          const th = document.createElement('th');
-          th.scope = 'col';
-          th.textContent = tenCot;
-          trHead.append(th);
-        }
-        thead.append(trHead);
-
-        const tbody = document.createElement('tbody');
-        for (const d of wa.dong) {
-          const tr = document.createElement('tr');
-          const tdNhan = document.createElement('td');
-          tdNhan.textContent = d.nhan;
-
-          const tdV = document.createElement('td');
-          tdV.textContent = d.visits === null ? '—' : dinhDangSo.format(d.visits);
-
-          const tdPv = document.createElement('td');
-          tdPv.textContent = d.page_views === null ? '—' : dinhDangSo.format(d.page_views);
-
-          tr.append(tdNhan, tdV, tdPv);
-          tbody.append(tr);
-        }
-
-        bang.append(thead, tbody);
-        the.append(bang);
-
-        const ghiChu = document.createElement('p');
-        ghiChu.className = 'ghi-chu-the-numi';
-        ghiChu.textContent = 'Ước tính từ mẫu Cloudflare, cập nhật 5 phút một lần.';
-        the.append(ghiChu);
-      }
-
-      luoi.append(the);
-    }
+    the.append(tieuDe, chiSo, dongPhu, ghiChu);
+    luoi.append(the);
 
     phanTu.noiDungThongKeNumi.append(luoi);
   }
