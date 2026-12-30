@@ -751,7 +751,7 @@ function veLuoiDuAn() {
     // Bảng Cloudflare Web Analytics riêng cho thẻ SignVN và Lumen VN
     const cfPhu = trangThai.duLieu.cf_analytics_phu;
     const duLieuCfThe =
-      duAn.id === 'signvn' ? cfPhu?.signvn : duAn.id === 'lumen' ? cfPhu?.lumen : null;
+      duAn.id === 'signvn' ? cfPhu?.signvn : duAn.id === 'lumenvn' ? cfPhu?.lumen : null;
 
     if (duLieuCfThe?.da_cau_hinh) {
       dongDon = document.createElement('div');
