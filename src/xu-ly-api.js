@@ -171,7 +171,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
         du_an_dang_chay: tongHop.du_an.length + 1, // thêm EngForKid
         chia_se: lanToa?.tat_ca ?? null,
       },
-      engforkid,
+      engforkid: { ...engforkid, chia_se: lanToa?.theo_du_an.engforkid ?? null },
       du_an: tongHop.du_an.map((duAn) => ({
         ...duAn,
         chia_se: lanToa?.theo_du_an[duAn.id] ?? null,

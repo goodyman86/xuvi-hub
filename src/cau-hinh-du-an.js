@@ -28,6 +28,11 @@ export const DANH_SACH_DU_AN = [
   },
 ];
 
+/**
+ * Web chỉ gửi lượt chia sẻ về hub, không đếm lượt xem và góp ý qua hub nên không nằm trong DANH_SACH_DU_AN.
+ */
+export const DANH_SACH_CHIA_SE = [...DANH_SACH_DU_AN, { id: 'engforkid', url: 'https://engforkid.com' }];
+
 export const LOAI_SU_KIEN_CHIA_SE = ['share_click', 'share_open', 'app_install'];
 
 export const TRANG_THAI_GOP_Y = ['moi', 'dang_ngo', 'xong'];
@@ -57,10 +62,10 @@ export function layMaChiaSe(duAn) {
 export function timDuAnTheoMaChiaSe(ma) {
   if (typeof ma !== 'string') return null;
   const maChuan = ma.trim();
-  return DANH_SACH_DU_AN.find((duAn) => layMaChiaSe(duAn) === maChuan || duAn.id === maChuan) ?? null;
+  return DANH_SACH_CHIA_SE.find((duAn) => layMaChiaSe(duAn) === maChuan || duAn.id === maChuan) ?? null;
 }
 
 /**
  * Origin của các app được phép gọi /api/track-share từ trình duyệt.
  */
-export const ORIGIN_CAC_APP = DANH_SACH_DU_AN.map((duAn) => new URL(duAn.url).origin);
+export const ORIGIN_CAC_APP = DANH_SACH_CHIA_SE.map((duAn) => new URL(duAn.url).origin);
