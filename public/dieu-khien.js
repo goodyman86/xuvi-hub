@@ -2203,6 +2203,11 @@ function veKhuDonNumi() {
   const khung = document.createElement('div');
   khung.className = 'khung-don-numi';
 
+  const tenKhoi = document.createElement('h3');
+  tenKhoi.className = 'ten-khoi-don';
+  tenKhoi.textContent = 'Đơn hàng Numi';
+  khung.append(tenKhoi);
+
   if (!donNumi || donNumi.loi) {
     const thongBao = document.createElement('div');
     thongBao.className = 'thong-bao-don-numi';
