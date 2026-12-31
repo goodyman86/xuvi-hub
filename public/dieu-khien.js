@@ -1086,6 +1086,10 @@ function taoLinkEngForKid(efk) {
   return link;
 }
 
+function taoLoiEngForKid(efk) {
+  return taoPhanTu('p', 'ghi-chu-nho', `Chưa lấy được số liệu: ${efk.loi}. Bấm Làm mới để thử lại.`);
+}
+
 /* Thẻ tóm tắt ở Tổng quan */
 function taoTheEngForKid(efk) {
   const the = taoPhanTu('article', 'the-du-an the-engforkid');
@@ -1100,7 +1104,22 @@ function taoTheEngForKid(efk) {
     taoPhanTu('h3', 'ten-du-an', efk.ten)
   );
   const dau = taoPhanTu('div', 'dau-the-du-an', ten);
-  if (efk.la_so_mau) dau.append(taoPhanTu('span', 'nhan-gop-y-moi', 'Số mẫu'));
+  if (!efk.ok) {
+    dau.append(taoPhanTu('span', 'nhan-gop-y-moi', 'Lỗi số liệu'));
+  }
+
+  const chan = taoPhanTu('div', 'chan-the-du-an', taoLinkEngForKid(efk));
+  chan.addEventListener('click', (suKien) => suKien.stopPropagation());
+  the.addEventListener('click', () => {
+    if (tabWorkspaceHienTai !== 'tong_quan') return;
+    if (window.getSelection()?.toString()) return;
+    apDungTabWorkspace('engforkid');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  if (!efk.ok) {
+    the.append(dau, taoPhanTu('div', 'than-the-du-an', taoLoiEngForKid(efk), chan));
+    return the;
+  }
 
   const so = (nhan, giaTri, phu) => {
     const o = taoPhanTu(
@@ -1127,16 +1146,7 @@ function taoTheEngForKid(efk) {
     )
   );
 
-  const chan = taoPhanTu('div', 'chan-the-du-an', taoLinkEngForKid(efk));
-  chan.addEventListener('click', (suKien) => suKien.stopPropagation());
   the.append(dau, taoPhanTu('div', 'than-the-du-an', luoi, chan));
-
-  the.addEventListener('click', () => {
-    if (tabWorkspaceHienTai !== 'tong_quan') return;
-    if (window.getSelection()?.toString()) return;
-    apDungTabWorkspace('engforkid');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
   return the;
 }
 
@@ -1156,7 +1166,7 @@ function taoOSoLieu({ icon, mau, giaTri, nhan, phu }) {
 function taoODoanhThu(efk) {
   const chuSo = () => {
     if (!trangThai.hienDoanhThu) return '*******';
-    return efk.tong_doanh_thu === null ? 'Chưa có số' : dinhDangTien(efk.tong_doanh_thu);
+    return dinhDangTien(efk.tong_doanh_thu);
   };
   const o = taoOSoLieu({
     icon: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
@@ -1183,13 +1193,20 @@ function taoODoanhThu(efk) {
   return o;
 }
 
-const MAU_BIEU_DO = {
-  lop: ['#f59e0b', '#10b981', '#3b82f6', '#d946ef'],
-  tinhTrang: ['#8a9a5b', '#94a3b8', '#ef4444'],
-  hocPhi: ['#10b981', '#ef4444'],
+// Lớp do chủ lớp tự đặt nên tô theo thứ tự; tình trạng và học phí tô theo tên để màu không đổi khi thiếu mục
+const MAU_LOP = ['#f59e0b', '#10b981', '#3b82f6', '#d946ef', '#06b6d4', '#f43f5e', '#84cc16', '#94a3b8'];
+const MAU_THEO_TEN = {
+  'Đang học': '#8a9a5b',
+  'Chờ xếp lớp': '#94a3b8',
+  'Học thử / Test': '#a855f7',
+  'Bảo lưu': '#f59e0b',
+  'Đã nghỉ': '#ef4444',
+  'Đã đóng': '#10b981',
+  'Chưa đóng': '#ef4444',
+  'Sắp hết hạn': '#f59e0b',
 };
 
-function taoBieuDoTron(tieuDe, dsMuc, dsMau) {
+function taoBieuDoTron(tieuDe, dsMuc) {
   const tong = dsMuc.reduce((cong, muc) => cong + muc.so, 0);
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
@@ -1198,7 +1215,7 @@ function taoBieuDoTron(tieuDe, dsMuc, dsMau) {
   let daVe = 0;
   const chuThich = taoPhanTu('ul', 'chu-thich-tron');
   dsMuc.forEach((muc, i) => {
-    const mau = dsMau[i % dsMau.length];
+    const mau = MAU_THEO_TEN[muc.nhan] || MAU_LOP[i % MAU_LOP.length];
     const phan = tong > 0 ? (muc.so / tong) * 100 : 0;
     // Bán kính 15.9155 cho chu vi đúng 100, nên nét đứt tính thẳng theo phần trăm
     const vong = document.createElementNS(NS, 'circle');
@@ -1251,6 +1268,10 @@ function veKhoiEngForKid(maTab) {
   const hien = maTab === 'engforkid' && Boolean(efk);
   khoi.classList.toggle('an', !hien);
   if (!hien) return;
+  if (!efk.ok) {
+    khoi.replaceChildren(taoPhanTu('div', 'canh-bao-efk', taoLoiEngForKid(efk), taoLinkEngForKid(efk)));
+    return;
+  }
 
   const canhBao = taoPhanTu(
     'div',
@@ -1264,7 +1285,6 @@ function veKhoiEngForKid(maTab) {
   );
 
   const dau = taoPhanTu('div', 'dau-lan-toa', taoPhanTu('h2', '', 'Số liệu trung tâm'));
-  if (efk.la_so_mau) dau.append(taoPhanTu('span', 'ghi-chu-nho', 'Số mẫu, chưa nối dữ liệu thật'));
 
   const homNay = (muc) => `Hôm nay: ${dinhDangSo.format(muc.hom_nay)}`;
   const luoi = taoPhanTu(
@@ -1287,7 +1307,7 @@ function veKhoiEngForKid(maTab) {
       mau: 'mau-do',
       giaTri: dinhDangSo.format(efk.da_nghi),
       nhan: 'Đã nghỉ học',
-      phu: efk.ly_do_nghi_nhieu_nhat && `Nhiều nhất: ${efk.ly_do_nghi_nhieu_nhat}`,
+      phu: efk.ly_do_nghi_nhieu_nhat ? `Nhiều nhất: ${efk.ly_do_nghi_nhieu_nhat}` : '',
     }),
     taoODoanhThu(efk),
     taoOSoLieu({
@@ -1322,9 +1342,9 @@ function veKhoiEngForKid(maTab) {
   const bieuDo = taoPhanTu(
     'div',
     'luoi-tron',
-    taoBieuDoTron('Học viên theo lớp', efk.theo_lop, MAU_BIEU_DO.lop),
-    taoBieuDoTron('Học viên theo tình trạng học', efk.theo_tinh_trang, MAU_BIEU_DO.tinhTrang),
-    taoBieuDoTron('Học viên theo trạng thái học phí', efk.theo_hoc_phi, MAU_BIEU_DO.hocPhi)
+    taoBieuDoTron('Học viên theo lớp', efk.theo_lop),
+    taoBieuDoTron('Học viên theo tình trạng học', efk.theo_tinh_trang),
+    taoBieuDoTron('Học viên theo trạng thái học phí', efk.theo_hoc_phi)
   );
 
   khoi.replaceChildren(canhBao, dau, luoi, bieuDo);
