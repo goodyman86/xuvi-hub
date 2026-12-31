@@ -128,6 +128,12 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     };
   }
 
+  const truyCapNumi = thongKeNumi?.nguoi_truy_cap;
+  const truyCap = {
+    ...dangXem,
+    numi: { dang_xem: truyCapNumi?.dang_xem, phien_o_lai: truyCapNumi?.tong_ghe_tham },
+  };
+
   // Nguồn chưa cấu hình không tính là lỗi: thử lại sớm cũng không có thêm số
   const coNguonLoi =
     Boolean(duLieuNumi.don_numi?.da_cau_hinh && duLieuNumi.don_numi.loi) ||
@@ -143,9 +149,8 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
       du_an: tongHop.du_an.map((duAn) => ({
         ...duAn,
         chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
-        dang_xem:
-          dangXem[duAn.id] ??
-          (duAn.id === 'numi' ? (thongKeNumi?.nguoi_truy_cap?.dang_xem ?? null) : null),
+        dang_xem: truyCap[duAn.id]?.dang_xem ?? null,
+        phien_o_lai: truyCap[duAn.id]?.phien_o_lai ?? null,
       })),
       don_numi: duLieuNumi.don_numi,
       gop_y_numi: duLieuNumi.gop_y_numi,
