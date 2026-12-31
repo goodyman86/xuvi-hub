@@ -469,6 +469,26 @@ input:focus-visible {
   border-radius: var(--bo-goc-nho);
 }
 
+/* Dòng gộp lượt chia sẻ, mở, cài của cả 3 app */
+.dong-chia-se {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  padding: 10px 12px 0;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dong-chia-se strong {
+  color: var(--text);
+}
+
+.phu-dong-chia-se {
+  font-size: 0.76rem;
+}
+
 /* Khu vực chung */
 .khu-vuc {
   margin-bottom: 30px;
@@ -571,11 +591,20 @@ input:focus-visible {
   min-width: 0;
 }
 
-.cot-phai > * {
+.cot-phai > .khu-vuc,
+.cot-phai > .khu-thong-ke-numi {
   margin-bottom: 0;
 }
 
+/* Ở Tổng quan cột phải để trống */
+.khung-du-an:not(.mot-du-an) .cot-phai {
+  display: none;
+}
+
 .khung-du-an.mot-du-an .cot-phai {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   margin-top: 16px;
 }
 
@@ -760,6 +789,91 @@ input:focus-visible {
   height: 1em;
   margin-right: 5px;
   vertical-align: -0.13em;
+}
+
+/* Thanh gọn: lượt chia sẻ, mở, cài app của từng dự án */
+.badge-chia-se {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--mau-du-an) 8%, var(--card));
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-chia-se > span {
+  white-space: nowrap;
+}
+
+.badge-chia-se strong {
+  color: var(--mau-chu);
+  font-weight: 650;
+}
+
+/* Khối Lan tỏa & Chia sẻ ở tab dự án */
+.khoi-lan-toa {
+  border-radius: var(--bo-goc);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  box-shadow: var(--bong);
+}
+
+.dau-lan-toa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dau-lan-toa h2 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
+.luoi-lan-toa {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 14px 0;
+}
+
+.o-lan-toa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.o-lan-toa + .o-lan-toa {
+  border-left: 1px solid var(--border);
+}
+
+.hom-nay-lan-toa {
+  font-size: 0.74rem;
+  color: var(--chu-mo);
+  font-variant-numeric: tabular-nums;
+}
+
+.chi-tiet-lan-toa {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0 14px 14px;
+  padding: 10px 12px;
+  border-radius: var(--bo-goc-nho);
+  background-color: var(--nen-phu);
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chi-tiet-lan-toa strong {
+  color: var(--text);
 }
 
 /* Bảng nhỏ Cloudflare Web Analytics trong thẻ SignVN & Lumen VN */

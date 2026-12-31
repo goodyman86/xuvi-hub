@@ -79,3 +79,68 @@ if (ketQua.ok) {
   alert('Cảm ơn bạn đã góp ý!');
 }
 ```
+
+---
+
+## 5. Đếm lượt chia sẻ, mở từ link/QR và cài app
+
+App gửi `POST /api/track-share` với `{ du_an, loai_su_kien, nguon }`:
+
+- `du_an`: `numi`, `signvn` hoặc `lumen`
+- `loai_su_kien`: `share_click`, `share_open` hoặc `app_install`
+- `nguon`: `link` hoặc `qr`, bỏ trống nếu không rõ (lượt cài app luôn lưu trống)
+
+Chỉ các domain khai báo trong `DANH_SACH_DU_AN` gửi được. Bảng `su_kien_chia_se` tự tạo ở lần gọi đầu, không cần chạy migration tay.
+
+Đặt đoạn dưới vào **1 file `.js`** của từng app (CSP của Numi và SignVN chặn script viết thẳng trong HTML). Ở Numi, nạp file này **trước** `numi.js`, vì `numi.js` xóa `?ref=` khỏi địa chỉ sau khi đọc.
+
+```js
+const HUB_TRACK_URL = 'https://xuvi-hub.goodyman86-a14.workers.dev/api/track-share';
+const TEN_DU_AN = 'numi'; // đổi thành 'signvn' hoặc 'lumen'
+
+function guiSuKienChiaSe(loai_su_kien, nguon) {
+  fetch(HUB_TRACK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ du_an: TEN_DU_AN, loai_su_kien, nguon }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+function demMotLan(khoa, loai_su_kien, nguon) {
+  try {
+    if (localStorage.getItem(khoa)) return;
+    localStorage.setItem(khoa, '1');
+  } catch {
+    return; // trình duyệt chặn localStorage thì bỏ qua, tránh đếm lặp
+  }
+  guiSuKienChiaSe(loai_su_kien, nguon);
+}
+
+// 1. Mở app từ link/QR chia sẻ. Numi dùng ?ref=<mã VIP> nên mọi mã ref đều tính là mở từ chia sẻ
+const thamSo = new URLSearchParams(window.location.search);
+const ref = thamSo.get('ref');
+if (TEN_DU_AN === 'numi' ? ref : ['share', 'link', 'qr'].includes(ref)) {
+  const laQr = ref === 'qr' || thamSo.get('nguon') === 'qr';
+  demMotLan('da_dem_mo_chia_se', 'share_open', laQr ? 'qr' : 'link');
+}
+
+// 2. Cài PWA (Android / Chrome) hoặc mở lần đầu từ màn hình chính (iOS)
+window.addEventListener('appinstalled', () => demMotLan('da_dem_cai_app', 'app_install'));
+if (window.matchMedia('(display-mode: standalone)').matches) {
+  demMotLan('da_dem_cai_app', 'app_install');
+}
+
+// 3. SignVN, Lumen VN: tạo link chia sẻ có gắn nguồn, đặt trước dấu # nếu có
+function taoLinkChiaSe(nguon = 'link') {
+  const url = new URL(window.location.href);
+  url.searchParams.set('ref', nguon === 'qr' ? 'qr' : 'share');
+  return url.href;
+}
+
+// 4. Trong nút Chia sẻ / Tạo QR:
+// guiSuKienChiaSe('share_click', 'link'); // hoặc 'qr'
+```
+
+- **SignVN, Lumen VN**: dùng `taoLinkChiaSe('link')` cho ô link và `taoLinkChiaSe('qr')` cho mã QR. Link chia sẻ thiếu `?ref=` thì không đếm được lượt mở.
+- **Numi**: giữ nguyên `?ref=<mã VIP>`, chỉ thêm `&nguon=qr` vào địa chỉ trong mã QR để tách nguồn. Không đổi thành `?ref=share`, vì sẽ mất mã tính VIP 7 ngày.

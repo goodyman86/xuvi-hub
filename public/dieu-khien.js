@@ -40,10 +40,12 @@ const phanTu = {
   soBayNgay: document.getElementById('so-bay-ngay'),
   soChoXem: document.getElementById('so-cho-xem'),
   soDuAn: document.getElementById('so-du-an'),
+  dongChiaSe: document.getElementById('dong-chia-se'),
   trangThaiTai: document.getElementById('trang-thai-tai'),
   luoiDuAn: document.getElementById('luoi-du-an'),
   khungDuAn: document.getElementById('khung-du-an'),
   cotPhai: document.getElementById('cot-phai'),
+  khoiLanToa: document.getElementById('khoi-lan-toa'),
   chamTrang: document.getElementById('cham-trang'),
   thanhWorkspace: document.getElementById('thanh-workspace'),
   noiDungThongKeNumi: document.getElementById('noi-dung-thong-ke-numi'),
@@ -262,6 +264,7 @@ function veToanBoGiaoDien() {
   phanTu.soBayNgay.textContent = dinhDangSo.format(tongQuan.bay_ngay_qua || 0);
   phanTu.soChoXem.textContent = dinhDangSo.format(tongQuan.gop_y_cho_xem || 0);
   phanTu.soDuAn.textContent = dinhDangSo.format(tongQuan.du_an_dang_chay || dsDuAn.length);
+  veDongChiaSeTong(tongQuan.chia_se);
 
   veLuoiDuAn();
   veKhuThongKeNumi();
@@ -621,6 +624,141 @@ function veKhuChiaSeNumi() {
   phanTu.noiDungChiaSeNumi.append(khung);
 }
 
+/* --- Lan tỏa: lượt chia sẻ, mở từ link/QR, cài app --- */
+const MUC_LAN_TOA = [
+  {
+    ma: 'share_click',
+    nhan: 'Lượt chia sẻ',
+    nhanTong: 'Chia sẻ:',
+    nhanBadge: 'chia sẻ',
+    giaiThich: 'Số lần khách bấm nút chia sẻ hoặc tạo mã QR',
+  },
+  {
+    ma: 'share_open',
+    nhan: 'Mở từ chia sẻ',
+    nhanTong: 'Mở:',
+    nhanBadge: 'mở',
+    giaiThich: 'Số trình duyệt mở app từ link hoặc QR chia sẻ, mỗi trình duyệt tính 1 lần',
+  },
+  {
+    ma: 'app_install',
+    nhan: 'Đã cài app',
+    nhanTong: 'Cài:',
+    nhanBadge: 'cài app',
+    giaiThich: 'Số lần cài app hoặc mở lần đầu từ màn hình chính',
+  },
+];
+
+function taoMucLanToa(muc, chiaSe, nhanTruoc) {
+  const span = document.createElement('span');
+  span.title = `${muc.giaiThich} (hôm nay ${dinhDangSo.format(chiaSe.hom_nay[muc.ma])})`;
+  const so = document.createElement('strong');
+  so.textContent = dinhDangSo.format(chiaSe.tong[muc.ma]);
+  if (nhanTruoc) span.append(`${muc.nhanTong} `, so);
+  else span.append(so, ` ${muc.nhanBadge}`);
+  return span;
+}
+
+function noiMucLanToa(chiaSe, nhanTruoc) {
+  return MUC_LAN_TOA.flatMap((muc, i) => [
+    ...(i > 0 ? [' · '] : []),
+    taoMucLanToa(muc, chiaSe, nhanTruoc),
+  ]);
+}
+
+/* Dòng gộp cả 3 app dưới 4 ô KPI */
+function veDongChiaSeTong(chiaSe) {
+  phanTu.dongChiaSe.classList.toggle('an', !chiaSe);
+  if (!chiaSe) return;
+  const phu = document.createElement('span');
+  phu.className = 'phu-dong-chia-se';
+  phu.textContent = '(tổng cộng)';
+  phanTu.dongChiaSe.replaceChildren(...noiMucLanToa(chiaSe, true), ' ', phu);
+}
+
+/* Thanh gọn trong thẻ dự án, nằm trên bảng Cloudflare */
+function taoBadgeChiaSe(chiaSe) {
+  const badge = document.createElement('div');
+  badge.className = 'badge-chia-se';
+  const muiTen = document.createElement('span');
+  muiTen.setAttribute('aria-hidden', 'true');
+  muiTen.textContent = '↗ ';
+  badge.append(muiTen, ...noiMucLanToa(chiaSe, false));
+  return badge;
+}
+
+function tinhTiLe(tuSo, mauSo) {
+  return mauSo > 0 ? `${dinhDangSo.format(Math.round((tuSo / mauSo) * 100))}%` : '—';
+}
+
+/* Khối "Lan tỏa & Chia sẻ" ở cột phải của tab dự án */
+function veKhoiLanToa(maTab) {
+  const duAn = trangThai.duLieu?.du_an.find((d) => d.id === maTab);
+  const chiaSe = duAn?.chia_se;
+  phanTu.khoiLanToa.classList.toggle('an', !chiaSe);
+  if (!chiaSe) return;
+
+  const dau = document.createElement('div');
+  dau.className = 'dau-lan-toa';
+  const tieuDe = document.createElement('h2');
+  tieuDe.id = 'tieu-de-lan-toa';
+  tieuDe.textContent = 'Lan tỏa & Chia sẻ';
+  const phu = document.createElement('span');
+  phu.className = 'ghi-chu-nho';
+  phu.textContent = 'Tổng cộng';
+  dau.append(tieuDe, phu);
+
+  const luoiSo = document.createElement('div');
+  luoiSo.className = 'luoi-lan-toa';
+  for (const muc of MUC_LAN_TOA) {
+    const o = document.createElement('div');
+    o.className = 'o-lan-toa';
+    o.title = muc.giaiThich;
+    const so = document.createElement('strong');
+    so.className = 'gia-tri-so';
+    so.textContent = dinhDangSo.format(chiaSe.tong[muc.ma]);
+    const nhan = document.createElement('span');
+    nhan.className = 'nhan-so';
+    nhan.textContent = muc.nhan;
+    const homNay = document.createElement('span');
+    homNay.className = 'hom-nay-lan-toa';
+    homNay.textContent = `Hôm nay ${dinhDangSo.format(chiaSe.hom_nay[muc.ma])}`;
+    o.append(so, nhan, homNay);
+    luoiSo.append(o);
+  }
+
+  const { share_click: soChiaSe, share_open: soMo, app_install: soCai } = chiaSe.tong;
+  const cacDong = [
+    [
+      ['Mở / Chia sẻ:', tinhTiLe(soMo, soChiaSe)],
+      ['Cài / Mở:', tinhTiLe(soCai, soMo)],
+    ],
+  ];
+  for (const [ma, nhan] of [
+    ['link', 'Link'],
+    ['qr', 'QR'],
+  ]) {
+    const { share_click: chiaSeNguon, share_open: moNguon } = chiaSe[ma];
+    if (chiaSeNguon + moNguon === 0) continue;
+    cacDong.push([
+      [`${nhan}, chia sẻ:`, dinhDangSo.format(chiaSeNguon)],
+      [`${nhan}, mở:`, dinhDangSo.format(moNguon)],
+    ]);
+  }
+
+  const chiTiet = document.createElement('div');
+  chiTiet.className = 'chi-tiet-lan-toa';
+  for (const [nhan, giaTri] of cacDong.flat()) {
+    const o = document.createElement('span');
+    const so = document.createElement('strong');
+    so.textContent = giaTri;
+    o.append(`${nhan} `, so);
+    chiTiet.append(o);
+  }
+
+  phanTu.khoiLanToa.replaceChildren(dau, luoiSo, chiTiet);
+}
+
 function dinhDangTien(soTien) {
   return `${dinhDangSo.format(Number(soTien) || 0)}đ`;
 }
@@ -827,6 +965,7 @@ function veLuoiDuAn() {
 
     const cuoiThe = document.createElement('div');
     cuoiThe.className = 'cuoi-the-du-an';
+    if (duAn.chia_se) cuoiThe.append(taoBadgeChiaSe(duAn.chia_se));
     if (hopCfThe) cuoiThe.append(hopCfThe);
     cuoiThe.append(chanThe);
 
@@ -1840,8 +1979,10 @@ function xepKhoiChiTiet(maTab) {
   if (khoiPhai !== khuGopY && khuGopY.parentNode === cotPhai) {
     noiDungChinh.append(khuGopY);
   }
+  // Khối Lan tỏa nằm sẵn trong cột phải: bảng Numi đứng trên, hộp thư góp ý đứng dưới
   if (khoiPhai && khoiPhai.parentNode !== cotPhai) {
-    cotPhai.append(khoiPhai);
+    if (khoiPhai === noiDungThongKeNumi) cotPhai.prepend(khoiPhai);
+    else cotPhai.append(khoiPhai);
   }
 }
 
@@ -1858,6 +1999,7 @@ function capNhatBoCucTheoTab() {
     the.classList.toggle('an-theo-tab', maTab !== 'tong_quan' && dsDuAn[idx]?.id !== maTab);
   });
 
+  veKhoiLanToa(maTab);
   xepKhoiChiTiet(maTab);
   capNhatChamTrang();
 }

@@ -1,9 +1,19 @@
-import { DANH_SACH_DU_AN, TRANG_THAI_GOP_Y, timDuAnTheoId } from './cau-hinh-du-an.js';
+import {
+  DANH_SACH_DU_AN,
+  LOAI_SU_KIEN_CHIA_SE,
+  ORIGIN_CAC_APP,
+  TRANG_THAI_GOP_Y,
+  layMaChiaSe,
+  timDuAnTheoId,
+  timDuAnTheoMaChiaSe,
+} from './cau-hinh-du-an.js';
 import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
   capNhatVaSoSanhXemDuNumi,
+  ghiSuKienChiaSe,
   layDuLieuTongHop,
+  layThongKeChiaSe,
   tangLuotXem,
   themGopY,
 } from './co-so-du-lieu.js';
@@ -22,6 +32,7 @@ import {
   phanHoiJson,
   phanHoiOptions,
   soSanhAnToan,
+  taoCorsTheoOrigin,
   taoHeaderCookieDangNhap,
   taoHeaderCookieDangXuat,
   taoTokenPhien,
@@ -46,6 +57,18 @@ async function docJsonAnToan(request) {
   }
 }
 
+/**
+ * Nguồn chia sẻ: 'link' (gồm cả ?ref=share), 'qr' hoặc null.
+ * Lượt cài app không biết đến từ link hay QR nên luôn là null.
+ * @param {string} loaiSuKien
+ * @param {unknown} nguon
+ */
+function chuanHoaNguon(loaiSuKien, nguon) {
+  if (loaiSuKien === 'app_install') return null;
+  if (nguon === 'qr') return 'qr';
+  return nguon === 'link' || nguon === 'share' ? 'link' : null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -53,6 +76,40 @@ export default {
     const phuongThuc = request.method.toUpperCase();
 
     try {
+      // POST /api/track-share { du_an, loai_su_kien, nguon } — lượt chia sẻ, mở từ link/QR, cài app
+      if (duongDan === '/api/track-share') {
+        const cors = taoCorsTheoOrigin(request, ORIGIN_CAC_APP);
+        if (phuongThuc === 'OPTIONS') return phanHoiOptions(cors);
+        if (phuongThuc !== 'POST') {
+          return phanHoiJson({ ok: false, error: 'Chỉ nhận phương thức POST.' }, 405, {
+            ...cors,
+            Allow: 'POST, OPTIONS',
+          });
+        }
+
+        const origin = request.headers.get('Origin');
+        if (origin && !ORIGIN_CAC_APP.includes(origin)) {
+          return phanHoiJson({ ok: false, error: 'Tên miền này không được phép gửi.' }, 403, cors);
+        }
+
+        const body = await docJsonAnToan(request);
+        const duAn = timDuAnTheoMaChiaSe(body?.du_an);
+        if (!duAn) {
+          return phanHoiJson({ ok: false, error: 'Mã dự án (du_an) không hợp lệ.' }, 400, cors);
+        }
+        if (!LOAI_SU_KIEN_CHIA_SE.includes(body.loai_su_kien)) {
+          return phanHoiJson({ ok: false, error: 'loai_su_kien không hợp lệ.' }, 400, cors);
+        }
+
+        const suKien = {
+          duAn: layMaChiaSe(duAn),
+          loaiSuKien: body.loai_su_kien,
+          nguon: chuanHoaNguon(body.loai_su_kien, body.nguon),
+        };
+        await ghiSuKienChiaSe(env.DB, suKien);
+        return phanHoiJson({ ok: true }, 201, cors);
+      }
+
       // Preflight CORS cho toàn bộ API
       if (duongDan.startsWith('/api/') && phuongThuc === 'OPTIONS') {
         return phanHoiOptions();
@@ -262,11 +319,12 @@ export default {
         if (loiXacThuc) return loiXacThuc;
 
         const locChiaSe = url.searchParams.get('loc_chia_se') || 'tat_ca';
-        const [tongHop, duLieuNumi, chiaSeNumi, cfPhu] = await Promise.all([
+        const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa] = await Promise.all([
           layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
           layDuLieuNumi(env),
           layThongKeChiaSeNumi(env, locChiaSe),
           layThongKeCloudflarePhu(env),
+          layThongKeChiaSe(env.DB),
         ]);
 
         let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -284,6 +342,11 @@ export default {
         return phanHoiJson(
           {
             ...tongHop,
+            tong_quan: { ...tongHop.tong_quan, chia_se: lanToa?.tat_ca ?? null },
+            du_an: tongHop.du_an.map((duAn) => ({
+              ...duAn,
+              chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
+            })),
             don_numi: duLieuNumi.don_numi,
             gop_y_numi: duLieuNumi.gop_y_numi,
             thong_ke_numi: thongKeNumi,

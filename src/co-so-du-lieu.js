@@ -1,3 +1,5 @@
+import { DANH_SACH_DU_AN, LOAI_SU_KIEN_CHIA_SE, layMaChiaSe } from './cau-hinh-du-an.js';
+
 const MUI_GIO_VN = 'Asia/Ho_Chi_Minh';
 
 /**
@@ -298,5 +300,102 @@ export async function capNhatVaSoSanhXemDuNumi(db, xemDu, homNay = dinhDangNgayV
       ...xemDu,
       ngay_so_sanh: null,
     };
+  }
+}
+
+/**
+ * Tự đảm bảo bảng su_kien_chia_se tồn tại, vì deploy từ GitHub không chạy migration trên remote.
+ * @param {D1Database} db
+ */
+async function damBaoBangSuKienChiaSe(db) {
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS su_kien_chia_se (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        du_an TEXT NOT NULL,
+        loai_su_kien TEXT NOT NULL CHECK (loai_su_kien IN ('share_click', 'share_open', 'app_install')),
+        nguon TEXT CHECK (nguon IN ('link', 'qr'))
+      )`
+    ),
+    db.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_su_kien_chia_se_thong_ke
+       ON su_kien_chia_se (du_an, loai_su_kien, nguon, created_at)`
+    ),
+  ]);
+}
+
+/**
+ * Ghi 1 sự kiện chia sẻ / mở từ chia sẻ / cài app.
+ * @param {D1Database} db
+ * @param {{ duAn: string, loaiSuKien: string, nguon: 'link' | 'qr' | null }} suKien
+ */
+export async function ghiSuKienChiaSe(db, { duAn, loaiSuKien, nguon }) {
+  await damBaoBangSuKienChiaSe(db);
+  await db
+    .prepare('INSERT INTO su_kien_chia_se (du_an, loai_su_kien, nguon) VALUES (?, ?, ?)')
+    .bind(duAn, loaiSuKien, nguon)
+    .run();
+}
+
+function taoBoDemChiaSe() {
+  const taoDem = () => Object.fromEntries(LOAI_SU_KIEN_CHIA_SE.map((loai) => [loai, 0]));
+  return { hom_nay: taoDem(), tong: taoDem(), link: taoDem(), qr: taoDem() };
+}
+
+/**
+ * Đếm sự kiện chia sẻ của từng dự án và gộp cả hub: hôm nay (giờ VN), tổng cộng,
+ * và tổng tách theo nguồn link / qr. Trả null khi lỗi để dashboard vẫn hiện các số khác.
+ * @param {D1Database} db
+ * @param {Date} [mocThoiGian]
+ */
+export async function layThongKeChiaSe(db, mocThoiGian = new Date()) {
+  try {
+    await damBaoBangSuKienChiaSe(db);
+
+    // created_at lưu giờ UTC dạng "YYYY-MM-DD HH:MM:SS"
+    const dauNgayUtc = new Date(`${dinhDangNgayVN(mocThoiGian)}T00:00:00+07:00`)
+      .toISOString()
+      .slice(0, 19)
+      .replace('T', ' ');
+
+    const { results } = await db
+      .prepare(
+        `SELECT du_an, loai_su_kien, nguon,
+                COUNT(*) AS tong,
+                SUM(created_at >= ?) AS hom_nay
+         FROM su_kien_chia_se
+         GROUP BY du_an, loai_su_kien, nguon`
+      )
+      .bind(dauNgayUtc)
+      .all();
+
+    const tatCa = taoBoDemChiaSe();
+    const theoDuAn = {};
+    const banDoMa = new Map();
+    for (const duAn of DANH_SACH_DU_AN) {
+      theoDuAn[duAn.id] = taoBoDemChiaSe();
+      banDoMa.set(layMaChiaSe(duAn), theoDuAn[duAn.id]);
+    }
+
+    for (const dong of results || []) {
+      const cuaDuAn = banDoMa.get(dong.du_an);
+      if (!cuaDuAn) continue;
+      for (const boDem of [cuaDuAn, tatCa]) {
+        boDem.tong[dong.loai_su_kien] += dong.tong;
+        boDem.hom_nay[dong.loai_su_kien] += dong.hom_nay;
+        if (dong.nguon) boDem[dong.nguon][dong.loai_su_kien] += dong.tong;
+      }
+    }
+
+    return { tat_ca: tatCa, theo_du_an: theoDuAn };
+  } catch (loi) {
+    console.error(
+      JSON.stringify({
+        message: 'loi_thong_ke_chia_se',
+        error: loi instanceof Error ? loi.message : String(loi),
+      })
+    );
+    return null;
   }
 }
