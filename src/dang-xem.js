@@ -20,6 +20,20 @@ const CACH_DOC = {
   },
 };
 
+/**
+ * Chờ tối đa 3 giây, để một app chậm không làm treo cả trang tổng quan.
+ * @template T
+ * @param {Promise<T>} viec
+ * @returns {Promise<T>}
+ */
+export function choCoHan(viec) {
+  let henGio;
+  const quaHan = new Promise((_, tuChoi) => {
+    henGio = setTimeout(() => tuChoi(new Error('Quá hạn chờ')), HAN_CHO_MS);
+  });
+  return Promise.race([viec, quaHan]).finally(() => clearTimeout(henGio));
+}
+
 const soHopLe = (so) => (Number.isInteger(so) && so >= 0 ? so : null);
 
 /**
@@ -29,14 +43,8 @@ const soHopLe = (so) => (Number.isInteger(so) && so >= 0 ? so : null);
 export async function layDangXem(env) {
   const cacDong = await Promise.all(
     Object.entries(CACH_DOC).map(async ([id, doc]) => {
-      let henGio;
       try {
-        const kq = await Promise.race([
-          doc(env),
-          new Promise((_, tuChoi) => {
-            henGio = setTimeout(() => tuChoi(new Error('Quá hạn chờ')), HAN_CHO_MS);
-          }),
-        ]);
+        const kq = await choCoHan(doc(env));
         return [id, { dang_xem: soHopLe(kq.dang_xem), phien_o_lai: soHopLe(kq.phien_o_lai) }];
       } catch (loi) {
         console.error(
@@ -47,8 +55,6 @@ export async function layDangXem(env) {
           })
         );
         return [id, { dang_xem: null, phien_o_lai: null }];
-      } finally {
-        clearTimeout(henGio);
       }
     })
   );

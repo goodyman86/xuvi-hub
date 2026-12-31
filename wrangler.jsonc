@@ -29,7 +29,9 @@
   "durable_objects": {
     "bindings": [
       { "name": "DEM_SIGNVN", "class_name": "NguoiXem", "script_name": "signvn" },
-      { "name": "DEM_LUMEN", "class_name": "Online", "script_name": "gio-le" }
+      { "name": "DEM_LUMEN", "class_name": "Online", "script_name": "gio-le" },
+      // Đếm mục chưa xử lý trong hộp thư bổ sung của Lumen VN (src/viec-lumen.js)
+      { "name": "HOP_THU_LUMEN", "class_name": "Inbox", "script_name": "gio-le" }
     ]
   },
   "observability": {

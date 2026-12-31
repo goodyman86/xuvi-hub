@@ -912,6 +912,18 @@ function veLuoiDuAn() {
 
     chiSo.append(homNayWrap);
 
+    // Phần tử cuối của biểu đồ là hôm nay, kế cuối là hôm qua
+    const homQua = duAn.bieu_do_7_ngay?.at(-2);
+    if (homQua) {
+      const chuHomQua = document.createElement('span');
+      chuHomQua.className = 'luot-hom-qua';
+      chuHomQua.title = 'Cả ngày hôm qua';
+      const soHomQua = document.createElement('strong');
+      soHomQua.textContent = dinhDangSo.format(homQua.so_luot || 0);
+      chuHomQua.append('hôm qua: ', soHomQua);
+      chiSo.append(chuHomQua);
+    }
+
     // Biểu đồ cột mảnh 7 ngày gần nhất
     const khungBieuDo = document.createElement('div');
     khungBieuDo.className = 'khung-bieu-do';
@@ -954,7 +966,7 @@ function veLuoiDuAn() {
 
     khungBieuDo.append(bieuDo, trucNgay);
 
-    // Đơn (riêng Numi) + tổng phiên ở lại từ 2 phút
+    // Đơn (riêng Numi) + mục cần xử lý (riêng Lumen VN) + tổng phiên ở lại từ 2 phút
     const tomTatNumi = document.createElement('div');
     tomTatNumi.className = 'tom-tat-numi';
 
@@ -971,6 +983,26 @@ function veLuoiDuAn() {
       canXem.dataset.canXem = 'the';
       pillDon.append(' · ', canXem);
       tomTatNumi.append(pillDon);
+    }
+
+    const viecLumen = duAn.id === 'lumenvn' ? trangThai.duLieu.viec_lumen : null;
+    if (viecLumen) {
+      const pillViec = document.createElement('div');
+      pillViec.className = 'pill-don';
+      pillViec.title = 'Mục khách gửi bổ sung trong app Lumen VN, chưa đánh dấu đã xử lý';
+      const chiTiet = [
+        [viecLumen.them, 'bổ sung'],
+        [viecLumen.sua, 'sửa'],
+        [viecLumen.loi, 'lỗi kinh'],
+        [viecLumen.baocao, 'báo cáo'],
+      ]
+        .filter(([so]) => so > 0)
+        .map(([so, nhan]) => `${dinhDangSo.format(so)} ${nhan}`);
+      const soViec = document.createElement('strong');
+      soViec.textContent = dinhDangSo.format(viecLumen.tong);
+      pillViec.append(soViec, ' cần xử lý');
+      if (chiTiet.length) pillViec.append(` (${chiTiet.join(', ')})`);
+      tomTatNumi.append(pillViec);
     }
 
     if (Number.isInteger(duAn.phien_o_lai)) {
