@@ -17,7 +17,7 @@ import {
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
 import { layNguonKhach } from './nguon-khach.js';
-import { layViecLumen } from './viec-lumen.js';
+import { danhDauXongLumen, layViecLumen } from './viec-lumen.js';
 import {
   doanCachMo,
   docDanhSachDon,
@@ -440,6 +440,23 @@ export default {
           },
           200
         );
+      }
+
+      // POST /api/lumen/da-xu-ly { id } — đánh dấu một mục trong hộp thư Lumen VN đã xử lý
+      if (duongDan === '/api/lumen/da-xu-ly' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const id = (await docJsonAnToan(request))?.id;
+        if (!Number.isInteger(id) || id <= 0) {
+          return phanHoiJson({ ok: false, error: 'Mã mục không hợp lệ.' }, 400);
+        }
+
+        const viecLumen = await danhDauXongLumen(env, id);
+        await xoaCache(url.origin, LOC_CHIA_SE_HOP_LE);
+        return viecLumen
+          ? phanHoiJson({ ok: true, viec_lumen: viecLumen }, 200)
+          : phanHoiJson({ ok: false, error: 'Chưa ghi được sang Lumen VN, vui lòng thử lại.' }, 502);
       }
 
       // GET /api/numi/chia-se?loc=hom_nay|7_ngay|30_ngay|tat_ca — thống kê Chia sẻ & VIP 7 ngày từ Numi

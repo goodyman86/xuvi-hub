@@ -33,9 +33,13 @@ export default defineConfig({
                 }
               }
               export class Inbox {
-                async fetch() {
+                async fetch(request) {
+                  const xong = Number(new URL(request.url).searchParams.get('done'));
                   const rows = [['them', 0], ['them', 0], ['sua', 0], ['sua', 1], ['loi', 0], ['gopy', 0]];
-                  return Response.json({ ok: true, rows: rows.map(([kind, done]) => ({ kind, done, ct: 'rieng-tu' })) });
+                  return Response.json({ ok: true, rows: rows.map(([kind, done], i) => ({
+                    id: i + 1, kind, done: done || +(xong === i + 1), n: 'Tên ' + kind, s: '#/kinh-nguyen/toi1',
+                    ct: kind === 'gopy' ? 'gop-y-rieng' : '', link: kind === 'loi' ? 'javascript:alert(1)' : '/#/nha-tho/50', map: 'javascript:alert(1)',
+                  })) });
                 }
               }
               export default { fetch() { return new Response('ok'); } };`,
