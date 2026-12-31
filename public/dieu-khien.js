@@ -783,6 +783,24 @@ function tinhTiLe(tuSo, mauSo) {
   return mauSo > 0 ? `${dinhDangSo.format(Math.round((tuSo / mauSo) * 100))}%` : '—';
 }
 
+/* Dòng "N cần xử lý" trên thẻ dự án, có việc thì bấm được để tới danh sách */
+function taoPillViec({ tong, chiTiet, ghiChu, khiBam }) {
+  const pill = document.createElement(tong > 0 ? 'button' : 'div');
+  pill.className = 'pill-don';
+  pill.title = ghiChu;
+  if (tong > 0) {
+    pill.type = 'button';
+    pill.classList.add('pill-viec');
+    pill.addEventListener('click', khiBam);
+  }
+  const so = document.createElement('strong');
+  so.textContent = dinhDangSo.format(tong);
+  pill.append(so, ' cần xử lý');
+  const phan = chiTiet.filter(([n]) => n > 0).map(([n, nhan]) => `${dinhDangSo.format(n)} ${nhan}`);
+  if (phan.length) pill.append(` (${phan.join(', ')})`);
+  return pill;
+}
+
 const LOAI_VIEC_LUMEN = {
   sua: ['Sửa nhà thờ', 'Mở nhà thờ này'],
   them: ['Bổ sung nhà thờ', 'Tìm trong app'],
@@ -1165,30 +1183,36 @@ function veLuoiDuAn() {
 
     const viecLumen = duAn.id === 'lumenvn' ? trangThai.duLieu.viec_lumen : null;
     if (viecLumen) {
-      const pillViec = document.createElement(viecLumen.tong > 0 ? 'button' : 'div');
-      pillViec.className = 'pill-don';
-      pillViec.title = 'Mục khách gửi trong app Lumen VN, chưa đánh dấu đã xử lý';
-      if (viecLumen.tong > 0) {
-        pillViec.type = 'button';
-        pillViec.classList.add('pill-viec');
-        pillViec.addEventListener('click', () => {
-          apDungTabWorkspace('lumenvn');
-          phanTu.khoiViecLumen.scrollIntoView({ block: 'start', behavior: 'smooth' });
-        });
-      }
-      const chiTiet = [
-        [viecLumen.them, 'bổ sung'],
-        [viecLumen.sua, 'sửa'],
-        [viecLumen.loi, 'lỗi kinh'],
-        [viecLumen.baocao, 'báo cáo'],
-      ]
-        .filter(([so]) => so > 0)
-        .map(([so, nhan]) => `${dinhDangSo.format(so)} ${nhan}`);
-      const soViec = document.createElement('strong');
-      soViec.textContent = dinhDangSo.format(viecLumen.tong);
-      pillViec.append(soViec, ' cần xử lý');
-      if (chiTiet.length) pillViec.append(` (${chiTiet.join(', ')})`);
-      tomTatNumi.append(pillViec);
+      tomTatNumi.append(
+        taoPillViec({
+          tong: viecLumen.tong,
+          chiTiet: [
+            [viecLumen.them, 'bổ sung'],
+            [viecLumen.sua, 'sửa'],
+            [viecLumen.loi, 'lỗi kinh'],
+            [viecLumen.baocao, 'báo cáo'],
+          ],
+          ghiChu: 'Mục khách gửi trong app Lumen VN, chưa đánh dấu đã xử lý',
+          khiBam: () => {
+            apDungTabWorkspace('lumenvn');
+            phanTu.khoiViecLumen.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          },
+        })
+      );
+    }
+
+    if (duAn.id === 'signvn') {
+      const chuaXong = layTatCaGopY().filter(
+        (g) => g.project_id === 'signvn' && g.trang_thai !== 'xong'
+      ).length;
+      tomTatNumi.append(
+        taoPillViec({
+          tong: chuaXong,
+          chiTiet: [[chuaXong, 'góp ý']],
+          ghiChu: 'Góp ý SignVN chưa chuyển sang "Xong rồi"',
+          khiBam: () => apDungTabWorkspace('signvn', 'gop_y'),
+        })
+      );
     }
 
     if (Number.isInteger(duAn.phien_o_lai)) {
