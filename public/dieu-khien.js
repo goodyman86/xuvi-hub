@@ -13,7 +13,7 @@ const trangThai = {
   locChiaSeNumi: 'tat_ca',
   dangTaiChiaSeNumi: false,
   ngayGopYMo: new Map(),
-  bangXemDuMo: false,
+  bangXemDuMo: null, // null: chưa bấm lần nào, mở sẵn trên desktop và gập trên điện thoại
   tuKhoaTraDon: '',
   ketQuaTraDon: null,
   dangTraDon: false,
@@ -42,6 +42,8 @@ const phanTu = {
   soDuAn: document.getElementById('so-du-an'),
   trangThaiTai: document.getElementById('trang-thai-tai'),
   luoiDuAn: document.getElementById('luoi-du-an'),
+  khungDuAn: document.getElementById('khung-du-an'),
+  cotPhai: document.getElementById('cot-phai'),
   chamTrang: document.getElementById('cham-trang'),
   thanhWorkspace: document.getElementById('thanh-workspace'),
   noiDungThongKeNumi: document.getElementById('noi-dung-thong-ke-numi'),
@@ -962,13 +964,15 @@ function veKhuThongKeNumi() {
 
     const khoiXemDu = document.createElement('details');
     khoiXemDu.className = 'khung-xem-du-numi';
-    khoiXemDu.open = trangThai.bangXemDuMo;
-    khoiXemDu.addEventListener('toggle', () => {
-      trangThai.bangXemDuMo = khoiXemDu.open;
-    });
+    khoiXemDu.open =
+      trangThai.bangXemDuMo ?? window.matchMedia('(min-width: 768px)').matches;
 
     const tieuDe = document.createElement('summary');
     tieuDe.className = 'tieu-de-ngay-gop-y tieu-de-xem-du';
+    // Chỉ nhớ khi người dùng tự bấm; lúc click thì khối chưa kịp đổi trạng thái
+    tieuDe.addEventListener('click', () => {
+      trangThai.bangXemDuMo = !khoiXemDu.open;
+    });
 
     const nhan = document.createElement('span');
     nhan.className = 'nhan-ngay-gop-y';
@@ -1813,7 +1817,48 @@ function layKhuNumiChinh() {
   );
 }
 
-function apDungTabWorkspace(maTab, cuonDenMuc = null) {
+// Bộ lọc góp ý mặc định của từng tab
+function boLocTheoTab(maTab) {
+  return maTab === 'tong_quan' ? 'tat_ca' : maTab;
+}
+
+/* Đặt khối chi tiết vào cột phải ở tab dự án, trả về chỗ cũ ở Tổng quan.
+   Chỉ dời khi sai chỗ để không mất vị trí cuộn và ô đang nhập. */
+function xepKhoiChiTiet(maTab) {
+  const { cotPhai, khuGopY, noiDungChinh, noiDungThongKeNumi, noiDungChiaSeNumi } = phanTu;
+  const coBangNumi = maTab === 'numi' && noiDungThongKeNumi.childElementCount > 0;
+  const khoiPhai = maTab === 'tong_quan' ? null : coBangNumi ? noiDungThongKeNumi : khuGopY;
+
+  if (khoiPhai !== noiDungThongKeNumi && noiDungThongKeNumi.parentNode === cotPhai) {
+    noiDungChiaSeNumi.before(noiDungThongKeNumi);
+  }
+  if (khoiPhai !== khuGopY && khuGopY.parentNode === cotPhai) {
+    noiDungChinh.append(khuGopY);
+  }
+  if (khoiPhai && khoiPhai.parentNode !== cotPhai) {
+    cotPhai.append(khoiPhai);
+  }
+}
+
+/* Dựng lại bố cục của tab đang xem, gọi sau mỗi lần vẽ lại dữ liệu */
+function capNhatBoCucTheoTab() {
+  const maTab = tabWorkspaceHienTai;
+
+  // Khối chi tiết Numi chỉ hiện ở tab Numi; ở Tổng quan số chính đã có trên thẻ Numi
+  layKhuNumiChinh()?.classList.toggle('an-theo-tab', maTab !== 'numi');
+  phanTu.khungDuAn.classList.toggle('mot-du-an', maTab !== 'tong_quan');
+
+  const dsDuAn = trangThai.duLieu?.du_an || [];
+  phanTu.luoiDuAn.querySelectorAll('.the-du-an').forEach((the, idx) => {
+    the.classList.toggle('an-theo-tab', maTab !== 'tong_quan' && dsDuAn[idx]?.id !== maTab);
+  });
+
+  xepKhoiChiTiet(maTab);
+  capNhatChamTrang();
+}
+
+/* Chuyển tab. Bộ lọc góp ý theo tab mới, trừ khi boLoc chỉ định khác */
+function apDungTabWorkspace(maTab, cuonDenMuc = null, boLoc = boLocTheoTab(maTab)) {
   tabWorkspaceHienTai = maTab;
 
   // Cập nhật trạng thái nút trên thanh Workspace
@@ -1833,40 +1878,16 @@ function apDungTabWorkspace(maTab, cuonDenMuc = null) {
     nut.classList.toggle('dang-chon', khop);
   });
 
-  const khuDuAn = phanTu.luoiDuAn?.closest('.khu-vuc');
-  const khuNumi = layKhuNumiChinh();
-
-  // Khối chi tiết Numi chỉ hiện ở tab Numi; ở Tổng quan số chính đã có trên thẻ Numi
-  khuNumi?.classList.toggle('an-theo-tab', maTab !== 'numi');
-  phanTu.luoiDuAn?.classList.toggle('mot-the', maTab !== 'tong_quan');
-
-  if (maTab === 'tong_quan') {
-    khuDuAn?.classList.remove('an-theo-tab');
-    if (trangThai.duLieu) {
-      phanTu.luoiDuAn.querySelectorAll('.the-du-an').forEach((the) => {
-        the.classList.remove('an-theo-tab');
-      });
-    }
-  } else {
-    khuDuAn?.classList.remove('an-theo-tab');
-    if (trangThai.duLieu) {
-      const dsDuAn = trangThai.duLieu.du_an || [];
-      phanTu.luoiDuAn.querySelectorAll('.the-du-an').forEach((the, idx) => {
-        const duAn = dsDuAn[idx];
-        the.classList.toggle('an-theo-tab', Boolean(duAn && duAn.id !== maTab));
-      });
-      // Tự động lọc góp ý theo đúng dự án khi mở tab của dự án đó
-      trangThai.boLoc = maTab;
-      veBoLocGopY();
-      veDanhSachGopY();
-    }
+  if (trangThai.duLieu) {
+    trangThai.boLoc = boLoc;
+    veBoLocGopY();
+    veDanhSachGopY();
   }
-
-  capNhatChamTrang();
+  capNhatBoCucTheoTab();
 
   // Cuộn mượt tới đúng mục nếu có yêu cầu
   if (cuonDenMuc === 'du_an') {
-    khuDuAn?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    phanTu.luoiDuAn.closest('.khu-vuc')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (cuonDenMuc === 'don_ncf') {
     phanTu.noiDungDonNumi?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (cuonDenMuc === 'gop_y') {
@@ -1901,14 +1922,7 @@ function khoiTaoThanhWorkspace() {
       nut.append(cham);
     }
     nut.append(document.createTextNode(t.ten));
-    nut.addEventListener('click', () => {
-      if (t.ma === 'tong_quan') {
-        trangThai.boLoc = 'tat_ca';
-        veBoLocGopY();
-        veDanhSachGopY();
-      }
-      apDungTabWorkspace(t.ma);
-    });
+    nut.addEventListener('click', () => apDungTabWorkspace(t.ma));
     thanh.append(nut);
   }
 }
@@ -1925,12 +1939,7 @@ function ganDieuHuongBonTheTongQuan() {
     },
     {
       el: phanTu.soChoXem?.closest('.o-so'),
-      hanhDong: () => {
-        trangThai.boLoc = 'cho_xem';
-        veBoLocGopY();
-        veDanhSachGopY();
-        apDungTabWorkspace('tong_quan', 'gop_y');
-      },
+      hanhDong: () => apDungTabWorkspace('tong_quan', 'gop_y', 'cho_xem'),
     },
     {
       el: phanTu.soDuAn?.closest('.o-so'),
@@ -1967,9 +1976,6 @@ function khoiTaoThanhDayMobile() {
       bieuTuong: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
       nhan: 'Tổng quan',
       click: () => {
-        trangThai.boLoc = 'tat_ca';
-        veBoLocGopY();
-        veDanhSachGopY();
         apDungTabWorkspace('tong_quan');
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
@@ -1979,17 +1985,6 @@ function khoiTaoThanhDayMobile() {
       bieuTuong: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
       nhan: 'Đơn NCF',
       click: () => apDungTabWorkspace('numi', 'don_ncf'),
-    },
-    {
-      id: 'gop_y',
-      bieuTuong: '<path d="M21 15a1 1 0 0 1-1 1H8l-5 5V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1z"/>',
-      nhan: 'Góp ý',
-      click: () => {
-        trangThai.boLoc = 'cho_xem';
-        veBoLocGopY();
-        veDanhSachGopY();
-        apDungTabWorkspace(tabWorkspaceHienTai, 'gop_y');
-      },
     },
     {
       id: 'tra_don',
@@ -2005,6 +2000,13 @@ function khoiTaoThanhDayMobile() {
           }
         }, 120);
       },
+    },
+    {
+      id: 'gop_y',
+      bieuTuong: '<path d="M21 15a1 1 0 0 1-1 1H8l-5 5V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1z"/>',
+      nhan: 'Góp ý',
+      // Luôn mở danh sách gộp của mọi dự án, không giữ bộ lọc của tab đang xem
+      click: () => apDungTabWorkspace('tong_quan', 'gop_y'),
     },
   ];
 
@@ -2107,7 +2109,7 @@ veToanBoGiaoDien = function veToanBoNangCap() {
   khoiTaoThanhDayMobile();
   khoiTaoNutVeTop();
   capNhatNhanMauFilterVaNgay();
-  apDungTabWorkspace(tabWorkspaceHienTai);
+  capNhatBoCucTheoTab();
 };
 
 const _veDanhSachGopYGoc = veDanhSachGopY;

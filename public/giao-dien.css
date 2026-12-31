@@ -565,6 +565,37 @@ input:focus-visible {
   box-shadow: 0 0 0 3px light-dark(rgba(22, 163, 74, 0.16), rgba(74, 222, 128, 0.18));
 }
 
+/* Tab riêng từng dự án: thẻ tóm tắt bên trái, khối chi tiết bên phải */
+.cot-trai,
+.cot-phai {
+  min-width: 0;
+}
+
+.cot-phai > * {
+  margin-bottom: 0;
+}
+
+.khung-du-an.mot-du-an .cot-phai {
+  margin-top: 16px;
+}
+
+@media (min-width: 768px) {
+  .khung-du-an.mot-du-an {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .khung-du-an.mot-du-an .luoi-du-an {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .khung-du-an.mot-du-an .cot-phai {
+    margin-top: 0;
+  }
+}
+
 /* Chấm báo vị trí thẻ (chỉ hiện trên mobile) */
 .cham-trang {
   display: none;
@@ -1035,6 +1066,28 @@ input:focus-visible {
   border-top: 1px solid var(--border);
   font-size: 0.78rem;
   color: var(--chu-mo);
+}
+
+/* Máy tính bảng: cột phải hẹp nên thu gọn bảng để thấy đủ 4 cột */
+@media (min-width: 768px) and (max-width: 960px) {
+  .bang-xem-du-numi {
+    font-size: 0.76rem;
+  }
+
+  .bang-xem-du-numi th,
+  .bang-xem-du-numi td {
+    padding: 7px 5px;
+  }
+
+  .bang-xem-du-numi th:first-child,
+  .bang-xem-du-numi td:first-child {
+    padding-left: 12px;
+    white-space: normal;
+  }
+
+  .bang-xem-du-numi thead th {
+    white-space: normal;
+  }
 }
 
 /* Khối Numi — Chia sẻ & VIP 7 ngày */
@@ -2249,7 +2302,7 @@ input:focus-visible {
   }
 
   /* Tab riêng của 1 dự án: chỉ còn 1 thẻ nên cho rộng hết khung */
-  .luoi-du-an.mot-the .the-du-an {
+  .mot-du-an .the-du-an {
     flex-basis: 100%;
   }
 
@@ -2272,7 +2325,7 @@ input:focus-visible {
     background-color: var(--mau-du-an);
   }
 
-  .luoi-du-an.mot-the + .cham-trang {
+  .mot-du-an .cham-trang {
     display: none;
   }
 
