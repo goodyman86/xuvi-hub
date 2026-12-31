@@ -794,6 +794,20 @@ input:focus-visible {
   color: var(--text);
 }
 
+.pill-viec {
+  border: 1px solid var(--mau-du-an, var(--vien-dam));
+  font: inherit;
+  cursor: pointer;
+}
+
+.khoi-lan-toa .noi-dung-gop-y a {
+  color: inherit;
+}
+
+.khoi-lan-toa a.nut-nho {
+  text-decoration: none;
+}
+
 .pill-don .can-xem-noi {
   color: var(--mau-chu);
   font-weight: 650;

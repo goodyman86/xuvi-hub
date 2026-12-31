@@ -559,15 +559,34 @@ describe('API XuVi Hub', () => {
     });
   });
 
-  it('đếm mục chưa xử lý của Lumen VN, bỏ góp ý và mục đã xong, không lộ nội dung', async () => {
+  it('đếm mục chưa xử lý của Lumen VN, bỏ góp ý và mục đã xong, chỉ giữ link an toàn', async () => {
     const res = await exports.default.fetch('http://example.com/api/tong-hop', {
       headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
     });
     const chu = await res.text();
-    expect(JSON.parse(chu).viec_lumen).toEqual({ tong: 4, them: 2, sua: 1, loi: 1, baocao: 0 });
-    expect(chu).not.toContain('rieng-tu');
+    const { danh_sach: danhSach, ...dem } = JSON.parse(chu).viec_lumen;
+    expect(dem).toEqual({ tong: 4, them: 2, sua: 1, loi: 1, baocao: 0 });
+    expect(danhSach.map((m) => m.id)).toEqual([1, 2, 3, 5]);
+    expect(danhSach[2].link_sua).toBe('https://gio-le.goodyman86-a14.workers.dev/#/nha-tho/50');
+    expect(chu).not.toContain('javascript:');
+    expect(chu).not.toContain('gop-y-rieng');
 
     expect(await layViecLumen({})).toBeNull();
+  });
+
+  it('đánh dấu mục Lumen VN đã xử lý, cần đăng nhập và mã hợp lệ', async () => {
+    const goi = (body, headers = { Authorization: `Bearer ${MAT_KHAU_TEST}` }) =>
+      exports.default.fetch('http://example.com/api/lumen/da-xu-ly', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+
+    expect((await goi({ id: 3 }, {})).status).toBe(401);
+    expect((await goi({ id: '3&x=1' })).status).toBe(400);
+    const { viec_lumen: viec } = await (await goi({ id: 3 })).json();
+    expect(viec.tong).toBe(3);
+    expect(viec.danh_sach.map((m) => m.id)).toEqual([1, 2, 5]);
   });
 
   it('gộp nguồn khách và thiết bị theo visits, app lỗi không kéo app khác', async () => {

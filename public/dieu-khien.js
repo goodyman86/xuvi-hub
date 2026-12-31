@@ -49,6 +49,7 @@ const phanTu = {
   khungDuAn: document.getElementById('khung-du-an'),
   cotPhai: document.getElementById('cot-phai'),
   khoiLanToa: document.getElementById('khoi-lan-toa'),
+  khoiViecLumen: document.getElementById('khoi-viec-lumen'),
   khoiNguonKhach: document.getElementById('khoi-nguon-khach'),
   chamTrang: document.getElementById('cham-trang'),
   thanhWorkspace: document.getElementById('thanh-workspace'),
@@ -782,6 +783,112 @@ function tinhTiLe(tuSo, mauSo) {
   return mauSo > 0 ? `${dinhDangSo.format(Math.round((tuSo / mauSo) * 100))}%` : '—';
 }
 
+const LOAI_VIEC_LUMEN = {
+  sua: ['Sửa nhà thờ', 'Mở nhà thờ này'],
+  them: ['Bổ sung nhà thờ', 'Tìm trong app'],
+  loi: ['Lỗi kinh', 'Mở bài kinh này'],
+  baocao: ['Báo cáo bài', 'Mở nhà thờ này'],
+};
+
+function taoLinkViec(url, chu, lop = 'nut-nho') {
+  const link = document.createElement('a');
+  link.className = lop;
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = chu;
+  return link;
+}
+
+/* Khối "Cần xử lý" của Lumen VN: từng mục khách gửi, nút mở đúng chỗ cần sửa */
+function veKhoiViecLumen(maTab) {
+  const viec = trangThai.duLieu?.viec_lumen;
+  const khoi = phanTu.khoiViecLumen;
+  const hien = maTab === 'lumenvn' && viec?.danh_sach?.length > 0;
+  khoi.classList.toggle('an', !hien);
+  if (!hien) return;
+
+  const dau = document.createElement('div');
+  dau.className = 'dau-lan-toa';
+  const tieuDe = document.createElement('h2');
+  tieuDe.id = 'tieu-de-viec-lumen';
+  tieuDe.textContent = `Cần xử lý (${dinhDangSo.format(viec.tong)})`;
+  const phu = document.createElement('span');
+  phu.className = 'ghi-chu-nho';
+  phu.textContent = 'Khách gửi trong app';
+  dau.append(tieuDe, phu);
+
+  khoi.replaceChildren(
+    dau,
+    ...viec.danh_sach.map((muc) => {
+      const [tenLoai, chuNut] = LOAI_VIEC_LUMEN[muc.loai];
+      const dong = document.createElement('article');
+      dong.className = 'dong-gop-y';
+
+      const dauDong = document.createElement('div');
+      dauDong.className = 'dau-dong-gop-y';
+      const ten = document.createElement('strong');
+      ten.textContent = `${tenLoai}: ${muc.ten}`;
+      const luc = document.createElement('time');
+      luc.className = 'thoi-gian-gop-y';
+      luc.dateTime = muc.luc;
+      luc.textContent = dinhDangThoiGianGopY(muc.luc);
+      dauDong.append(ten, luc);
+      dong.append(dauDong);
+
+      const them = (nhan, giaTri) => {
+        if (!giaTri) return;
+        const p = document.createElement('p');
+        p.className = 'noi-dung-gop-y';
+        if (nhan) p.append(`${nhan}: `);
+        p.append(/^https?:\/\/\S+$/.test(giaTri) ? taoLinkViec(giaTri, giaTri, '') : giaTri);
+        dong.append(p);
+      };
+      them('Địa chỉ', muc.dia_chi);
+      them('', muc.noi_dung);
+      them('Nguồn', muc.nguon);
+      them('Liên hệ', muc.lien_he);
+
+      const nhomNut = document.createElement('div');
+      nhomNut.className = 'nhom-hanh-dong-gop-y';
+      if (muc.link_sua) nhomNut.append(taoLinkViec(muc.link_sua, `${chuNut} ↗`, 'nut-nho nut-mo-don'));
+      if (muc.link_ban_do) nhomNut.append(taoLinkViec(muc.link_ban_do, 'Bản đồ ↗'));
+      const nutXong = document.createElement('button');
+      nutXong.type = 'button';
+      nutXong.className = 'nut-nho';
+      nutXong.textContent = 'Đã xử lý';
+      nutXong.addEventListener('click', () => danhDauXongViecLumen(muc.id, nutXong));
+      nhomNut.append(nutXong);
+      dong.append(nhomNut);
+      return dong;
+    })
+  );
+}
+
+async function danhDauXongViecLumen(id, nut) {
+  nut.disabled = true;
+  trangThai.soThaoTac += 1;
+  try {
+    const { ok, status, duLieu } = await goiApi('/api/lumen/da-xu-ly', { method: 'POST', body: { id } });
+    if (status === 401) {
+      hienManKhoa('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      return;
+    }
+    if (!ok || !duLieu.ok) {
+      hienThongBao(duLieu.error || 'Chưa đánh dấu được, vui lòng thử lại.');
+      return;
+    }
+    trangThai.duLieu.viec_lumen = duLieu.viec_lumen;
+    veToanBoGiaoDien();
+    hienThongBao('Đã đánh dấu xử lý xong.');
+  } catch {
+    hienThongBao('Lỗi kết nối, vui lòng thử lại.');
+  } finally {
+    trangThai.soThaoTac += 1;
+    nut.disabled = false;
+  }
+}
+
 /* Khối "Lan tỏa & Chia sẻ" ở cột phải của tab dự án */
 function veKhoiLanToa(maTab) {
   const duAn = trangThai.duLieu?.du_an.find((d) => d.id === maTab);
@@ -1058,9 +1165,17 @@ function veLuoiDuAn() {
 
     const viecLumen = duAn.id === 'lumenvn' ? trangThai.duLieu.viec_lumen : null;
     if (viecLumen) {
-      const pillViec = document.createElement('div');
+      const pillViec = document.createElement(viecLumen.tong > 0 ? 'button' : 'div');
       pillViec.className = 'pill-don';
-      pillViec.title = 'Mục khách gửi bổ sung trong app Lumen VN, chưa đánh dấu đã xử lý';
+      pillViec.title = 'Mục khách gửi trong app Lumen VN, chưa đánh dấu đã xử lý';
+      if (viecLumen.tong > 0) {
+        pillViec.type = 'button';
+        pillViec.classList.add('pill-viec');
+        pillViec.addEventListener('click', () => {
+          apDungTabWorkspace('lumenvn');
+          phanTu.khoiViecLumen.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+      }
       const chiTiet = [
         [viecLumen.them, 'bổ sung'],
         [viecLumen.sua, 'sửa'],
@@ -2455,6 +2570,7 @@ function capNhatBoCucTheoTab() {
     the.classList.toggle('an-theo-tab', maTab !== 'tong_quan' && dsDuAn[idx]?.id !== maTab);
   });
 
+  veKhoiViecLumen(maTab);
   veKhoiLanToa(maTab);
   veKhoiNguonKhach(maTab);
   xepKhoiChiTiet(maTab);
