@@ -14,8 +14,7 @@ function catIsoKhongMs(ms) {
 /**
  * Lấy mốc ISO bắt đầu của hôm nay, 7 ngày qua, 30 ngày qua theo giờ Việt Nam (UTC+7).
  */
-function taoMocThoiGianVN() {
-  const nowMs = Date.now();
+export function taoMocThoiGianVN(nowMs = Date.now()) {
   const lechVN = 7 * 60 * 60 * 1000;
   const nowVN = new Date(nowMs + lechVN);
 

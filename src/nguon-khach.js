@@ -4,6 +4,7 @@
  */
 import { TTL_CACHE_GIAY } from './bo-nho-dem.js';
 import { DANH_SACH_DU_AN } from './cau-hinh-du-an.js';
+import { taoMocThoiGianVN } from './thong-ke-cloudflare.js';
 
 const HAN_CHO_MS = 5000;
 const SO_NGUON_HIEN = 5;
@@ -20,6 +21,8 @@ const TEN_NGUON = [
   [/(^|\.)google\./, 'Google'],
   [/(^|\.)coccoc\./, 'Cốc Cốc'],
   [/(^|\.)bing\./, 'Bing'],
+  [/(^|\.)msn\./, 'MSN (trang chủ Edge)'],
+  [/^com\.lumenvn\.app$/, 'App Lumen VN (Android)'],
   [/(^|\.)(chatgpt|openai)\./, 'ChatGPT'],
 ];
 
@@ -81,8 +84,19 @@ const QUERY = `
   }
 `;
 
-async function layMotApp(env, host, bayGio, fetchImpl) {
-  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/**
+ * Mốc bắt đầu phải trùng dòng "7 ngày qua" trên thẻ của chính app đó thì hai tổng mới khớp:
+ * Numi tính đúng 7 x 24 giờ (worker.js của Numi), SignVN và Lumen VN tính từ 0 giờ của 6 ngày trước.
+ * @param {string} id
+ * @param {number} bayGio
+ */
+export function layMocBatDau(id, bayGio) {
+  return id === 'numi' ? iso(bayGio - 7 * 864e5) : taoMocThoiGianVN(bayGio).bay_ngay;
+}
+
+async function layMotApp(env, id, host, bayGio, fetchImpl) {
   const res = await fetchImpl('https://api.cloudflare.com/client/v4/graphql', {
     method: 'POST',
     signal: AbortSignal.timeout(HAN_CHO_MS),
@@ -95,7 +109,7 @@ async function layMotApp(env, host, bayGio, fetchImpl) {
       variables: {
         accountTag: env.CF_ACCOUNT_ID,
         host,
-        since: iso(bayGio - 7 * 864e5 + 60e3), // chừa 1 phút để không vượt hạn 7 ngày của Cloudflare
+        since: layMocBatDau(id, bayGio),
         until: iso(bayGio),
       },
     }),
@@ -129,7 +143,7 @@ export async function layNguonKhach(env, { boQuaCache = false, fetchImpl = fetch
       const cu = boNhoCache.get(host);
       if (!boQuaCache && cu && bayGio - cu.luc < TTL_CACHE_GIAY * 1000) return [id, cu.duLieu];
       try {
-        const duLieu = await layMotApp(env, host, bayGio, fetchImpl);
+        const duLieu = await layMotApp(env, id, host, bayGio, fetchImpl);
         boNhoCache.set(host, { luc: bayGio, duLieu });
         return [id, duLieu];
       } catch (loi) {

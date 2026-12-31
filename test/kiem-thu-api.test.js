@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
 import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
-import { datTenNguon, gopTheoTen, layNguonKhach } from '../src/nguon-khach.js';
+import { datTenNguon, gopTheoTen, layMocBatDau, layNguonKhach } from '../src/nguon-khach.js';
 import { layViecLumen } from '../src/viec-lumen.js';
 import {
   doanCachMo,
@@ -581,7 +581,12 @@ describe('API XuVi Hub', () => {
       'zalo.me': 'Zalo',
       'signvn.goodyman86-a14.workers.dev': 'SignVN',
       'notfacebook.com': 'notfacebook.com',
+      'com.lumenvn.app': 'App Lumen VN (Android)',
+      'ntp.msn.com': 'MSN (trang chủ Edge)',
     };
+    const luc = Date.parse('2026-12-31T07:46:00Z');
+    expect(layMocBatDau('numi', luc)).toBe('2026-12-24T07:46:00Z');
+    expect(layMocBatDau('lumenvn', luc)).toBe('2026-12-24T17:00:00Z');
     for (const [host, mong] of Object.entries(ten)) expect(datTenNguon(host)).toBe(mong);
 
     const nhom = [5, 4, 3, 0].map((visits, i) => ({ sum: { visits }, dimensions: { x: `n${i}` } }));
