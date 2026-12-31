@@ -194,6 +194,12 @@ html {
   height: 21px;
 }
 
+.nut-workspace .logo-tab {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
 .nut-workspace .cham-nho {
   width: 6px;
   height: 6px;

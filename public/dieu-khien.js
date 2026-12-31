@@ -1058,13 +1058,11 @@ const MAU_ENGFORKID = '#15803d';
 const ICON_MU =
   '<path d="M22 9L12 5 2 9l10 4 10-4z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>';
 
-const ICON_TAB = {
-  tong_quan: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
-  numi: '<path d="M4 20V6l11 14V9"/><path d="M19 2c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z"/>',
-  signvn: '<circle cx="12" cy="12" r="10"/><path d="M15 9c-.5-1.2-1.6-2-3-2-1.7 0-3 1-3 2.5 0 3.5 6 1.5 6 5 0 1.5-1.3 2.5-3 2.5-1.4 0-2.5-.8-3-2"/>',
-  lumenvn: '<path d="M12 2v20M6 8h12"/>',
-  engforkid: ICON_MU,
-};
+const ICON_NHA =
+  '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>';
+
+// Logo thật của từng app, chép vào public/logo-du-an/
+const LOGO_DU_AN = new Set(['numi', 'signvn', 'lumenvn', 'engforkid']);
 
 const ICON_MAT =
   '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>';
@@ -3057,8 +3055,15 @@ function khoiTaoThanhWorkspace() {
     nut.setAttribute('aria-label', t.ten);
     nut.setAttribute('aria-selected', String(t.ma === tabWorkspaceHienTai));
     if (t.mau) nut.style.setProperty('--mau-du-an', t.mau);
-    // Chuỗi SVG cố định, không chứa dữ liệu người dùng. Dự án chưa có icon thì dùng chữ đầu
-    if (ICON_TAB[t.ma]) nut.innerHTML = taoSvg(ICON_TAB[t.ma]);
+    // Dự án chưa có logo thì dùng chữ đầu
+    if (LOGO_DU_AN.has(t.ma)) {
+      const logo = taoPhanTu('img', 'logo-tab');
+      logo.src = `/logo-du-an/${t.ma}.png`;
+      logo.alt = '';
+      logo.width = 26;
+      logo.height = 26;
+      nut.append(logo);
+    } else if (t.ma === 'tong_quan') nut.innerHTML = taoSvg(ICON_NHA); // chuỗi SVG cố định
     else nut.textContent = t.ten.slice(0, 2);
     if (t.mau) {
       const cham = document.createElement('span');
