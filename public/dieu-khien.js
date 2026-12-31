@@ -13,6 +13,7 @@ const trangThai = {
   locChiaSeNumi: 'tat_ca',
   dangTaiChiaSeNumi: false,
   ngayGopYMo: new Map(),
+  ngayDonMo: new Map(),
   bangXemDuMo: null, // null: chưa bấm lần nào, mở sẵn trên desktop và gập trên điện thoại
   tuKhoaTraDon: '',
   ketQuaTraDon: null,
@@ -1715,6 +1716,21 @@ function capNhatSoCanXem() {
       el.textContent = `Cần xem (${so})`;
     }
   });
+  capNhatCanXemTheoNgay();
+}
+
+// Nhãn "N cần xem" trên dòng ngày, để đơn lệch không bị khuất khi ngày đang gập
+function capNhatCanXemTheoNgay() {
+  const donTheoId = new Map(
+    (trangThai.duLieu?.don_numi?.danh_sach || []).map((d) => [String(d.id), d])
+  );
+  document.querySelectorAll('[data-don-can-xem]').forEach((el) => {
+    const so = el.dataset.donCanXem
+      .split(',')
+      .filter((id) => donTheoId.has(id) && laDonCanXem(donTheoId.get(id))).length;
+    el.textContent = `${dinhDangSo.format(so)} cần xem`;
+    el.hidden = so === 0;
+  });
 }
 
 function layDonDangHienNumi() {
@@ -2019,7 +2035,72 @@ function veDanhSachDonNumi() {
     khung.replaceChildren(trong);
     return;
   }
-  khung.replaceChildren(...dsLoc.map(taoDongDonNumi));
+  khung.replaceChildren(...gomDonTheoNgay(dsLoc).map(taoKhoiNgayDon));
+  capNhatCanXemTheoNgay();
+}
+
+// Ngày tính theo lúc mở đơn (giống Numi), đơn chưa mở tính theo lúc tạo. Ngày mới nhất lên đầu.
+function gomDonTheoNgay(dsDon) {
+  const nhom = new Map();
+  for (const don of dsDon) {
+    const moc = don.mo_luc || don.tao_luc;
+    const { ngayKey } = layNgayVaMocGopY({ created_at: moc ? new Date(moc).toISOString() : '' });
+    if (!nhom.has(ngayKey)) nhom.set(ngayKey, []);
+    nhom.get(ngayKey).push(don);
+  }
+  return [...nhom.entries()]
+    .sort((a, b) => {
+      if (a[0] === 'khac') return 1;
+      if (b[0] === 'khac') return -1;
+      return b[0].localeCompare(a[0]);
+    })
+    .map(([ngayKey, danhSach]) => ({ ngayKey, danhSach }));
+}
+
+// Mặc định mở ngày mới nhất; lọc Cần xem thì mở hết
+function taoKhoiNgayDon({ ngayKey, danhSach }, viTri) {
+  const laHomNay = ngayKey === trangThai.duLieu.hom_nay;
+
+  const khoiNgay = document.createElement('details');
+  khoiNgay.className = 'gom-ngay-gop-y';
+  khoiNgay.open =
+    trangThai.boLocDonNumi === 'can_xem' ||
+    (trangThai.ngayDonMo.get(ngayKey) ?? viTri === 0);
+  khoiNgay.addEventListener('toggle', () => {
+    // Lọc Cần xem tự mở hết nên không ghi nhớ
+    if (trangThai.boLocDonNumi !== 'can_xem') trangThai.ngayDonMo.set(ngayKey, khoiNgay.open);
+  });
+
+  const tieuDe = document.createElement('summary');
+  tieuDe.className = 'tieu-de-ngay-gop-y';
+
+  const nhanNgay = document.createElement('span');
+  nhanNgay.className = 'nhan-ngay-gop-y';
+  nhanNgay.textContent =
+    ngayKey === 'khac'
+      ? 'Ngày khác'
+      : `${laHomNay ? 'Hôm nay, ' : 'Ngày '}${dinhDangNgayDayDu(ngayKey)}`;
+
+  const thongKe = document.createElement('span');
+  thongKe.className = 'thong-ke-ngay-gop-y';
+
+  const nhanCanXem = document.createElement('span');
+  nhanCanXem.className = 'nhan-cho-xem-ngay';
+  nhanCanXem.dataset.donCanXem = danhSach.map((d) => d.id).join(',');
+
+  const doanhThu = danhSach.reduce((tong, d) => tong + (d.da_mo ? d.gia : 0), 0);
+  const tongNgay = document.createElement('span');
+  tongNgay.className = 'tong-gop-y-ngay';
+  tongNgay.textContent = `${dinhDangSo.format(danhSach.length)} đơn · ${dinhDangTien(doanhThu)}`;
+
+  thongKe.append(nhanCanXem, tongNgay);
+  tieuDe.append(nhanNgay, thongKe);
+
+  const noiDungNgay = document.createElement('div');
+  noiDungNgay.append(...danhSach.map(taoDongDonNumi));
+
+  khoiNgay.append(tieuDe, noiDungNgay);
+  return khoiNgay;
 }
 
 function veBoLocGopY() {
