@@ -17,7 +17,7 @@ const trangThai = {
   tuKhoaTraDon: '',
   ketQuaTraDon: null,
   dangTraDon: false,
-  doiChieuNumi: { theoDon: {}, loi: '', luot: 0 }, // giờ và tiền bank theo id đơn, lấy từ Apps Script
+  doiChieuNumi: { theoDon: {}, cachMo: {}, loi: '', luot: 0 }, // giờ và tiền bank theo id đơn, lấy từ Apps Script
   luotTai: null, // lượt tải đang chạy, null là rảnh
   lastRefreshAt: 0,
   soThaoTac: 0, // tăng khi bắt đầu và khi xong mỗi thao tác ghi
@@ -1337,16 +1337,27 @@ function dinhDangLechPhut(phut) {
 // Ba cột Bank | Hub | Mở của mỗi đơn, kèm cảnh báo lệch tiền hoặc lệch nội dung
 function taoDoiChieuDon(don) {
   const bank = trangThai.doiChieuNumi.theoDon[don.id];
+  const cachMo = don.mo_luc ? trangThai.doiChieuNumi.cachMo[don.id] : '';
   const khung = document.createElement('div');
   khung.className = 'doi-chieu-don';
   khung.dataset.donId = don.id;
 
-  const themMoc = (nhan, moc, lechPhut) => {
+  const themMoc = (nhan, moc, lechPhut, nhanPhu = '') => {
     const el = document.createElement('span');
     el.className = 'moc-doi-chieu';
     const ten = document.createElement('b');
     ten.textContent = nhan;
     el.append(ten);
+    if (nhanPhu) {
+      const the = document.createElement('small');
+      the.className = `the-cach-mo ${nhanPhu}`;
+      the.textContent = nhanPhu;
+      the.title =
+        nhanPhu === 'auto'
+          ? 'Hệ thống tự mở ngay khi có tin ngân hàng'
+          : 'Admin mở tay: không có tin ngân hàng khớp ngay lúc mở';
+      ten.append(' ', the);
+    }
     if (lechPhut) {
       const phu = document.createElement('small');
       phu.className = `lech-phut${lechPhut > 0 ? ' tre' : ''}`;
@@ -1375,14 +1386,16 @@ function taoDoiChieuDon(don) {
   } else {
     const cho = document.createElement('small');
     cho.className = 'cho-dong-bo';
-    cho.textContent = 'Chờ đồng bộ';
+    // Đơn đã mở quá 1 ngày mà chưa có tin thì gần như chắc chắn tin sẽ không về nữa
+    const hetCho = cachMo === 'manual' && Date.now() - don.mo_luc > 24 * 60 * 60 * 1000;
+    cho.textContent = hetCho ? 'Không có tin' : 'Chờ đồng bộ';
     mocBank.lastElementChild.append(' ', cho);
     mocBank.title =
       trangThai.doiChieuNumi.loi ||
       'Apps Script chưa có tin ngân hàng nào khớp mã đơn này. Đơn mở tay hoặc sót tin thì sẽ không có giờ Bank.';
   }
   themMoc('Hub', don.tao_luc, bank?.lech_phut_hub);
-  themMoc('Mở', don.mo_luc, bank?.lech_phut_mo);
+  themMoc('Mở', don.mo_luc, bank?.lech_phut_mo, cachMo);
 
   if (bank?.lech_tien) {
     themCanhBao(`Lệch tiền: Bank ${dinhDangTien(bank.as_so_tien)} ≠ Hub ${dinhDangTien(don.gia)}`);
@@ -1506,6 +1519,7 @@ async function taiDoiChieuNumi(epLamMoi = false) {
   const luot = (trangThai.doiChieuNumi.luot += 1);
   let loi = 'Tạm thời chưa đọc được Apps Script.';
   let theoDon = null;
+  let cachMo = {};
   try {
     const { ok, status, duLieu } = await goiApi('/api/numi/doi-chieu', {
       method: 'POST',
@@ -1514,14 +1528,20 @@ async function taiDoiChieuNumi(epLamMoi = false) {
     if (status === 401) return; // lượt tải chính lo việc đăng nhập lại
     if (ok && duLieu.ok) {
       loi = duLieu.loi || '';
-      if (!loi) theoDon = duLieu.theo_don || {};
+      if (!loi) {
+        theoDon = duLieu.theo_don || {};
+        cachMo = duLieu.cach_mo || {};
+      }
     }
   } catch {
     // Giữ lời báo mặc định
   }
   if (luot !== trangThai.doiChieuNumi.luot) return; // đã có lượt mới hơn
   // Lỗi tạm thời thì giữ số đã đối chiếu lần trước
-  if (theoDon) trangThai.doiChieuNumi.theoDon = theoDon;
+  if (theoDon) {
+    trangThai.doiChieuNumi.theoDon = theoDon;
+    trangThai.doiChieuNumi.cachMo = cachMo;
+  }
   trangThai.doiChieuNumi.loi = loi;
   veLaiDoiChieuNumi();
 }

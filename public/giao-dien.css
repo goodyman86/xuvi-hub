@@ -1609,6 +1609,26 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.the-cach-mo {
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background-color: var(--nen-phu);
+  font-size: 0.68rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.the-cach-mo.manual {
+  border-color: color-mix(in srgb, var(--numi) 40%, var(--border));
+  color: var(--numi-chu);
+}
+
+/* Cột hẹp trên điện thoại: nhãn dài thì xuống dòng thay vì tràn sang cột bên */
+.moc-doi-chieu b {
+  white-space: normal;
+}
+
 .cho-dong-bo {
   font-size: 0.72rem;
   color: var(--chu-mo);
@@ -1669,7 +1689,12 @@ input:focus-visible {
 @container (min-width: 860px) {
   .dong-don-numi {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px 258px;
+    grid-template-columns: minmax(0, 1fr) 440px 258px;
+  }
+
+  /* Cột Mở rộng hơn để chứa nhãn auto/manual và số phút lệch */
+  .doi-chieu-don {
+    grid-template-columns: 125px 135px minmax(0, 1fr);
   }
 }
 

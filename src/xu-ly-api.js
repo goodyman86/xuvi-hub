@@ -16,7 +16,12 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
-import { docDanhSachDon, ghepDoiChieu, layGiaoDichAppsScript } from './doi-chieu-ngan-hang.js';
+import {
+  doanCachMo,
+  docDanhSachDon,
+  ghepDoiChieu,
+  layGiaoDichAppsScript,
+} from './doi-chieu-ngan-hang.js';
 import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
@@ -353,12 +358,14 @@ export default {
           layGiaoDichAppsScript(env, { boQuaBoNho: body?.force === true }),
           layDonDaKiemTra(env.DB),
         ]);
+        const dsDon = docDanhSachDon(body?.danh_sach);
         return phanHoiJson(
           {
             ok: true,
             da_cau_hinh: nguon.da_cau_hinh,
             loi: nguon.loi,
-            theo_don: ghepDoiChieu(docDanhSachDon(body?.danh_sach), nguon.danh_sach, daKiemTra),
+            theo_don: ghepDoiChieu(dsDon, nguon.danh_sach, daKiemTra),
+            cach_mo: doanCachMo(dsDon, nguon.danh_sach),
           },
           200
         );
