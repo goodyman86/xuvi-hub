@@ -1,2 +1,1 @@
-// Tự động sinh bởi scripts/tao-phien-ban.mjs
-export const VERSION = 'eb8cd8722120cb59';
+export const VERSION = '8fd6dd0e58a95437';
