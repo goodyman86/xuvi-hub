@@ -25,6 +25,13 @@
       "service": "numi"
     }
   ],
+  // Đọc số người đang xem từ bộ đếm của SignVN và Lumen VN (src/dang-xem.js), không cần migrations ở đây
+  "durable_objects": {
+    "bindings": [
+      { "name": "DEM_SIGNVN", "class_name": "NguoiXem", "script_name": "signvn" },
+      { "name": "DEM_LUMEN", "class_name": "Online", "script_name": "gio-le" }
+    ]
+  },
   "observability": {
     "enabled": true,
     "logs": {
