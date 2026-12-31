@@ -1,8 +1,10 @@
 import { env, exports } from 'cloudflare:workers';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
 import { capNhatVaSoSanhXemDuNumi, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
 import {
+  LOC_CHIA_SE_HOP_LE,
   layThongKeChiaSeNumi,
   phanTichDonTuHtmlNumi,
   phanTichGopYTuHtmlNumi,
@@ -38,6 +40,7 @@ describe('API XuVi Hub', () => {
   });
 
   beforeEach(async () => {
+    await xoaCache('http://example.com', LOC_CHIA_SE_HOP_LE);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM luot_xem'),
       env.DB.prepare('DELETE FROM gop_y'),
@@ -541,5 +544,85 @@ describe('API XuVi Hub', () => {
     expect(duAn.find((d) => d.id === 'numi').dang_xem).toBeNull();
 
     expect(await layDangXem({})).toEqual({ signvn: null, lumenvn: null });
+  });
+
+  it('cache GET /api/tong-hop, force=1 lấy số mới, đổi trạng thái góp ý thì xóa cache', async () => {
+    const goi = (duoi = '', headers = { Authorization: `Bearer ${MAT_KHAU_TEST}` }) =>
+      exports.default.fetch(`http://example.com/api/tong-hop${duoi}`, { headers });
+    const themLuotXem = () =>
+      exports.default.fetch('http://example.com/api/view', {
+        method: 'POST',
+        body: JSON.stringify({ project_id: 'numi' }),
+      });
+
+    const lan1 = await goi();
+    expect(lan1.headers.get('X-Hub-Cache')).toBe('MISS');
+    const duLieu1 = await lan1.json();
+    expect(duLieu1.tong_quan.hom_nay).toBe(0);
+    await themLuotXem();
+
+    const lan2 = await goi();
+    expect(lan2.headers.get('X-Hub-Cache')).toMatch(/^HIT-/);
+    expect(lan2.headers.get('Cache-Control')).toBe('no-store');
+    expect(await lan2.json()).toEqual(duLieu1);
+
+    // Có cache vẫn phải đăng nhập, kể cả với force=1
+    expect((await goi('', {})).status).toBe(401);
+    expect((await goi('?force=1', {})).status).toBe(401);
+
+    // Bộ lọc khác có bản cache riêng; force=1 làm mới mọi bộ lọc
+    const loc7 = await goi('?loc_chia_se=7_ngay');
+    expect(loc7.headers.get('X-Hub-Cache')).toBe('MISS');
+    expect((await loc7.json()).chia_se_numi.loc).toBe('7_ngay');
+    await themLuotXem();
+    const ep = await goi('?loc_chia_se=7_ngay&force=1');
+    expect(ep.headers.get('X-Hub-Cache')).toBe('BYPASS');
+    expect((await ep.json()).tong_quan.hom_nay).toBe(2);
+    const sauEp = await goi('?loc_chia_se=7_ngay');
+    expect(sauEp.headers.get('X-Hub-Cache')).toMatch(/^HIT-/);
+    expect((await sauEp.json()).tong_quan.hom_nay).toBe(2);
+    expect((await (await goi()).json()).tong_quan.hom_nay).toBe(2);
+
+    // Góp ý mới từ người ngoài không xóa cache, quản trị viên đổi trạng thái thì có
+    const resGopY = await exports.default.fetch('http://example.com/api/gop-y', {
+      method: 'POST',
+      body: JSON.stringify({ project_id: 'numi', noi_dung: 'Thử cache' }),
+    });
+    const { gop_y: gopY } = await resGopY.json();
+    expect((await goi()).headers.get('X-Hub-Cache')).toMatch(/^HIT-/);
+    await exports.default.fetch(`http://example.com/api/gop-y/${gopY.id}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+      body: JSON.stringify({ trang_thai: 'dang_ngo' }),
+    });
+    const sauPatch = await goi();
+    expect(sauPatch.headers.get('X-Hub-Cache')).toBe('MISS');
+    expect((await sauPatch.json()).gop_y[0].trang_thai).toBe('dang_ngo');
+  });
+
+  it('dùng bộ nhớ Worker khi Cache API không chạy, hết hạn thì bỏ, không ghi số đọc trước khi xóa', async () => {
+    const goc = 'http://example.com';
+    const gia = {
+      match: vi.spyOn(caches.default, 'match').mockResolvedValue(undefined),
+      put: vi.spyOn(caches.default, 'put').mockRejectedValue(new Error('không hỗ trợ')),
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await ghiCache(goc, 'tat_ca', '{"a":1}', 120, layTheHeCache());
+      expect(await docCache(goc, 'tat_ca')).toEqual({ noiDung: '{"a":1}', tang: 'memory' });
+
+      const bayGio = Date.now();
+      const dongHo = vi.spyOn(Date, 'now').mockReturnValue(bayGio + 121_000);
+      expect(await docCache(goc, 'tat_ca')).toBeNull();
+      dongHo.mockRestore();
+
+      const theHeCu = layTheHeCache();
+      await xoaCache(goc, LOC_CHIA_SE_HOP_LE);
+      await ghiCache(goc, 'tat_ca', '{"a":2}', 120, theHeCu);
+      expect(await docCache(goc, 'tat_ca')).toBeNull();
+      expect(gia.put).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });

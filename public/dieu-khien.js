@@ -17,7 +17,9 @@ const trangThai = {
   tuKhoaTraDon: '',
   ketQuaTraDon: null,
   dangTraDon: false,
-  dangTai: false,
+  luotTai: null, // lượt tải đang chạy, null là rảnh
+  lastRefreshAt: 0,
+  soThaoTac: 0, // tăng khi bắt đầu và khi xong mỗi thao tác ghi
   henGioThongBao: null,
 };
 
@@ -140,6 +142,7 @@ async function goiApi(duongDan, tuyChon = {}) {
     credentials: 'same-origin',
     headers,
     body: tuyChon.body ? JSON.stringify(tuyChon.body) : undefined,
+    signal: tuyChon.signal,
   });
 
   const duLieu = await phanHoi.json().catch(() => ({}));
@@ -176,15 +179,48 @@ function hienDashboard() {
   phanTu.nutKhoa.classList.remove('an');
 }
 
-async function taiDuLieu(imLangKhiChuaDangNhap = false) {
-  if (trangThai.dangTai) return false;
-  trangThai.dangTai = true;
-  phanTu.nutLamMoi.disabled = true;
-  phanTu.trangThaiTai.textContent = 'Đang tải...';
+/* --- Tải và tự làm mới số liệu --- */
+const NGHI_KHI_QUAY_LAI_MS = 2 * 60 * 1000;
+const CHU_KY_TU_LAM_MOI_MS = 5 * 60 * 1000;
+// Điện thoại có thể treo request khi app xuống nền: quá hạn thì hủy để lần sau còn chạy được
+const HAN_TAI_MS = 30 * 1000;
+
+function dangGoTraDon() {
+  return document.activeElement?.classList.contains('o-tra-don') ?? false;
+}
+
+/**
+ * @param {{ epLamMoi?: boolean, tuDong?: boolean, imLangKhiChuaDangNhap?: boolean }} [tuyChon]
+ *   epLamMoi: bấm tay, gọi kèm force=1 và thay luôn lượt tự động đang chạy.
+ *   tuDong: chạy ngầm, không khóa nút và không báo lỗi mạng.
+ */
+async function taiDuLieu({
+  epLamMoi = false,
+  tuDong = false,
+  imLangKhiChuaDangNhap = false,
+} = {}) {
+  if (trangThai.luotTai) {
+    if (!epLamMoi || trangThai.luotTai.epLamMoi) return false;
+    huyLuotTai();
+  }
+
+  const luot = { epLamMoi, huy: new AbortController() };
+  trangThai.luotTai = luot;
+  const henGioHuy = setTimeout(() => luot.huy.abort(), HAN_TAI_MS);
+  const locLucGoi = trangThai.locChiaSeNumi || 'tat_ca';
+  const soThaoTacLucGoi = trangThai.soThaoTac;
+  if (!tuDong) {
+    phanTu.nutLamMoi.disabled = true;
+    phanTu.trangThaiTai.textContent = 'Đang tải...';
+  }
 
   try {
-    const queryLoc = encodeURIComponent(trangThai.locChiaSeNumi || 'tat_ca');
-    const { status, ok, duLieu } = await goiApi(`/api/tong-hop?loc_chia_se=${queryLoc}`);
+    const { status, ok, duLieu } = await goiApi(
+      `/api/tong-hop?loc_chia_se=${encodeURIComponent(locLucGoi)}${epLamMoi ? '&force=1' : ''}`,
+      { signal: luot.huy.signal }
+    );
+    if (trangThai.luotTai !== luot) return false; // đã bị lượt bấm tay hoặc đăng xuất thay thế
+
     if (status === 401) {
       hienManKhoa(imLangKhiChuaDangNhap ? '' : duLieu.error || 'Phiên đăng nhập đã hết hạn.');
       return false;
@@ -194,37 +230,88 @@ async function taiDuLieu(imLangKhiChuaDangNhap = false) {
       const loi = duLieu.error || 'Không tải được dữ liệu.';
       if (!trangThai.duLieu) {
         hienManKhoa(loi);
-      } else {
+      } else if (!tuDong) {
         hienThongBao(loi);
       }
       return false;
     }
 
+    // Vừa đổi trạng thái hoặc đang gõ ô tra đơn: bỏ kết quả chạy ngầm để không ghi đè
+    if (tuDong && (trangThai.soThaoTac !== soThaoTacLucGoi || dangGoTraDon())) return false;
+
+    // Bộ lọc Chia sẻ đổi trong lúc chờ: giữ số của bộ lọc mới
+    if (
+      trangThai.duLieu &&
+      (trangThai.dangTaiChiaSeNumi || trangThai.locChiaSeNumi !== locLucGoi)
+    ) {
+      duLieu.chia_se_numi = trangThai.duLieu.chia_se_numi;
+    }
+
+    const chuDangGo = document.querySelector('.o-tra-don')?.value;
     trangThai.duLieu = duLieu;
+    trangThai.lastRefreshAt = Date.now();
     hienDashboard();
     veToanBoGiaoDien();
-
-    const gioCapNhat = new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date());
-    phanTu.trangThaiTai.textContent = `Cập nhật ${gioCapNhat}`;
+    const oTraMoi = document.querySelector('.o-tra-don');
+    if (oTraMoi && chuDangGo !== undefined) oTraMoi.value = chuDangGo;
     return true;
   } catch {
+    if (trangThai.luotTai !== luot) return false;
     const loiMang = 'Không kết nối được tới máy chủ.';
     if (!trangThai.duLieu) {
       hienManKhoa(loiMang);
-    } else {
+    } else if (!tuDong) {
       hienThongBao(loiMang);
     }
     return false;
   } finally {
-    trangThai.dangTai = false;
-    phanTu.nutLamMoi.disabled = false;
+    clearTimeout(henGioHuy);
+    if (trangThai.luotTai === luot) {
+      trangThai.luotTai = null;
+      phanTu.nutLamMoi.disabled = false;
+      veNhanCapNhat();
+    }
   }
 }
+
+function huyLuotTai() {
+  const luot = trangThai.luotTai;
+  trangThai.luotTai = null;
+  luot?.huy.abort();
+  phanTu.nutLamMoi.disabled = false;
+}
+
+// Dùng giờ máy chủ tổng hợp số liệu, nên khi lấy từ cache nhãn vẫn đúng tuổi của số
+function veNhanCapNhat() {
+  const luc = trangThai.duLieu && new Date(trangThai.duLieu.cap_nhat_luc || trangThai.lastRefreshAt);
+  phanTu.trangThaiTai.textContent = luc
+    ? `Cập nhật lúc ${new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(luc)}`
+    : '';
+}
+
+function tuLamMoi() {
+  if (
+    document.visibilityState !== 'visible' ||
+    !navigator.onLine ||
+    trangThai.luotTai ||
+    !trangThai.duLieu ||
+    !phanTu.manKhoa.classList.contains('an') ||
+    dangGoTraDon()
+  ) {
+    return;
+  }
+  taiDuLieu({ tuDong: true });
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (Date.now() - trangThai.lastRefreshAt >= NGHI_KHI_QUAY_LAI_MS) tuLamMoi();
+});
+setInterval(tuLamMoi, CHU_KY_TU_LAM_MOI_MS);
 
 /* --- Render giao diện --- */
 function layTatCaGopY() {
@@ -1803,6 +1890,7 @@ async function thucHienThaoTacNumiUI(hanhDong, id, vungNut, thongBaoThanhCong) {
     n.disabled = true;
   });
 
+  trangThai.soThaoTac += 1;
   try {
     const { ok, status, duLieu } = await goiApi('/api/numi/thao-tac', {
       method: 'POST',
@@ -1832,6 +1920,7 @@ async function thucHienThaoTacNumiUI(hanhDong, id, vungNut, thongBaoThanhCong) {
   } catch {
     hienThongBao('Lỗi kết nối khi đồng bộ thao tác sang Numi.');
   } finally {
+    trangThai.soThaoTac += 1;
     cacNut.forEach((n) => {
       n.disabled = false;
     });
@@ -1847,6 +1936,7 @@ async function doiTrangThaiGopY(gopY, trangThaiMoi, nhomNut) {
     n.disabled = true;
   });
 
+  trangThai.soThaoTac += 1;
   try {
     const { ok, status, duLieu } = await goiApi(`/api/gop-y/${gopY.id}`, {
       method: 'PATCH',
@@ -1873,6 +1963,7 @@ async function doiTrangThaiGopY(gopY, trangThaiMoi, nhomNut) {
     gopY.trang_thai = trangThaiCu;
     hienThongBao('Lỗi kết nối khi cập nhật trạng thái.');
   } finally {
+    trangThai.soThaoTac += 1;
     cacNut.forEach((n) => {
       n.disabled = false;
     });
@@ -1883,7 +1974,7 @@ async function doiTrangThaiGopY(gopY, trangThaiMoi, nhomNut) {
 phanTu.nutDoiNen.addEventListener('click', doiCheDoMau);
 
 phanTu.nutLamMoi.addEventListener('click', () => {
-  taiDuLieu(false);
+  taiDuLieu({ epLamMoi: true });
 });
 
 phanTu.nutHienMatKhau.addEventListener('click', () => {
@@ -1903,6 +1994,7 @@ phanTu.nutKhoa.addEventListener('click', async () => {
     // Vẫn chuyển về màn đăng nhập ngay cả khi rớt mạng
   } finally {
     phanTu.nutKhoa.disabled = false;
+    huyLuotTai();
     trangThai.duLieu = null;
     phanTu.oMatKhau.value = '';
     hienManKhoa('');
@@ -1948,7 +2040,7 @@ phanTu.formDangNhap.addEventListener('submit', async (suKien) => {
     }
 
     phanTu.oMatKhau.value = '';
-    await taiDuLieu(false);
+    await taiDuLieu();
   } catch {
     phanTu.loiDangNhap.textContent = 'Không kết nối được tới máy chủ.';
   } finally {
@@ -1958,7 +2050,7 @@ phanTu.formDangNhap.addEventListener('submit', async (suKien) => {
 });
 
 /* --- Khởi chạy: tự kiểm tra phiên đăng nhập qua HttpOnly cookie --- */
-taiDuLieu(true);
+taiDuLieu({ imLangKhiChuaDangNhap: true });
 /* =========================================================
    NÂNG CẤP WORKSPACE TAB, ĐIỀU HƯỚNG ↗ & BOTTOM NAV MOBILE
    ========================================================= */
