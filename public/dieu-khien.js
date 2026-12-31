@@ -942,6 +942,8 @@ function veLuoiDuAn() {
     // Nút mở web thật + lọc góp ý dự án
     const chanThe = document.createElement('div');
     chanThe.className = 'chan-the-du-an';
+    // Mọi nút/link trong hàng này có việc riêng, không để lan thành bấm thẻ
+    chanThe.addEventListener('click', (suKien) => suKien.stopPropagation());
 
     const nutMoWeb = document.createElement('a');
     nutMoWeb.className = 'nut-lien-ket nut-mo-web';
@@ -976,6 +978,15 @@ function veLuoiDuAn() {
     thanThe.append(cuoiThe);
 
     the.append(dauThe, thanThe);
+
+    // Ở Tổng quan: bấm vào thẻ để mở tab của dự án đó
+    the.addEventListener('click', () => {
+      if (tabWorkspaceHienTai !== 'tong_quan') return;
+      // Đang bôi đen chữ trên thẻ thì không chuyển tab
+      if (window.getSelection()?.toString()) return;
+      apDungTabWorkspace(duAn.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
     phanTu.luoiDuAn.append(the);
   }
 

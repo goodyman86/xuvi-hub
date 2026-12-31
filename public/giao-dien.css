@@ -625,6 +625,23 @@ input:focus-visible {
   }
 }
 
+/* Ở Tổng quan, cả thẻ bấm được để mở tab dự án */
+.khung-du-an:not(.mot-du-an) .the-du-an {
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+@media (hover: hover) {
+  .khung-du-an:not(.mot-du-an) .the-du-an:hover {
+    border-color: var(--mau-cot);
+    box-shadow:
+      0 0 0 1px var(--mau-cot),
+      0 4px 14px rgba(15, 23, 42, 0.08);
+  }
+}
+
 /* Chấm báo vị trí thẻ (chỉ hiện trên mobile) */
 .cham-trang {
   display: none;
