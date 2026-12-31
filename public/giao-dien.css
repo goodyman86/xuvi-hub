@@ -738,13 +738,8 @@ input:focus-visible {
   border-top: none;
 }
 
-.hop-cf-the .bang-nho-numi td,
-.hop-cf-the .bang-nho-numi th:not(:first-child) {
+.hop-cf-the .bang-nho-numi td {
   white-space: nowrap;
-}
-
-.hop-cf-the .bang-nho-numi thead th {
-  font-size: 0.72rem;
 }
 
 .hop-cf-the .bang-nho-numi tr > :not(:first-child) {
@@ -752,10 +747,15 @@ input:focus-visible {
   padding-right: 0;
 }
 
-.hop-cf-the .bang-nho-numi thead th:first-child {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: var(--text);
+/* Máy tính bảng: 3 cột hẹp nên bớt lề trong thẻ */
+@media (min-width: 768px) and (max-width: 960px) {
+  .than-the-du-an {
+    padding-inline: 12px;
+  }
+
+  .hop-cf-the {
+    padding-inline: 9px;
+  }
 }
 
 .cuoi-the-du-an {

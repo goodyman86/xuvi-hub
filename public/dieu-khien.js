@@ -859,12 +859,12 @@ function taoHopCfAnalytics(danhSachDong, loi = '') {
   const hop = document.createElement('div');
   hop.className = 'hop-cf-the';
 
-  if (loi) {
-    const tieuDeCf = document.createElement('div');
-    tieuDeCf.className = 'tieu-de-cf-the';
-    tieuDeCf.textContent = 'Cloudflare Web Analytics';
-    hop.append(tieuDeCf);
+  const tieuDeCf = document.createElement('div');
+  tieuDeCf.className = 'tieu-de-cf-the';
+  tieuDeCf.textContent = 'Cloudflare Web Analytics';
+  hop.append(tieuDeCf);
 
+  if (loi) {
     const ghiChuLoi = document.createElement('p');
     ghiChuLoi.className = 'ghi-chu-the-numi';
     ghiChuLoi.textContent = loi;
@@ -877,7 +877,7 @@ function taoHopCfAnalytics(danhSachDong, loi = '') {
 
   const theadCf = document.createElement('thead');
   const trHeadCf = document.createElement('tr');
-  for (const tenCot of ['Cloudflare Web Analytics', 'Visits', 'Page views']) {
+  for (const tenCot of ['', 'Visits', 'Page views']) {
     const th = document.createElement('th');
     th.scope = 'col';
     th.textContent = tenCot;
