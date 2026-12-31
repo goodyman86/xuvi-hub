@@ -738,12 +738,22 @@ input:focus-visible {
   border-top: none;
 }
 
-.hop-cf-the .bang-nho-numi td {
+.hop-cf-the .bang-nho-numi td,
+.hop-cf-the .bang-nho-numi th:not(:first-child) {
   white-space: nowrap;
 }
 
+.hop-cf-the .bang-nho-numi thead th {
+  font-size: 0.72rem;
+}
+
+.hop-cf-the .bang-nho-numi tr > :not(:first-child) {
+  padding-left: 6px;
+  padding-right: 0;
+}
+
 .hop-cf-the .bang-nho-numi thead th:first-child {
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--text);
 }
