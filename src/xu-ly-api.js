@@ -137,7 +137,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     layDangXem(env),
     layViecLumen(env),
     layNguonKhach(env, { boQuaCache }),
-    layDuLieuEngForKid(),
+    layDuLieuEngForKid(env),
   ]);
 
   let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -158,6 +158,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
   const coNguonLoi =
     Boolean(duLieuNumi.don_numi?.da_cau_hinh && duLieuNumi.don_numi.loi) ||
     Boolean(chiaSeNumi.da_cau_hinh && !chiaSeNumi.ok) ||
+    !engforkid.ok ||
     Boolean(env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN && !cfPhu.ok);
 
   return {

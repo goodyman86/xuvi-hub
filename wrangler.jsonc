@@ -23,6 +23,12 @@
     {
       "binding": "NUMI",
       "service": "numi"
+    },
+    // Số gộp của EngForKid, chỉ đọc (src/engforkid.js)
+    {
+      "binding": "ENGFORKID",
+      "service": "english-center-crm",
+      "entrypoint": "HubSoLieu"
     }
   ],
   // Đọc số người đang xem từ bộ đếm của SignVN và Lumen VN (src/dang-xem.js), không cần migrations ở đây

@@ -25,6 +25,8 @@ import {
   thucHienThaoTacNumi,
 } from '../src/don-numi.js';
 
+import { layDuLieuEngForKid } from '../src/engforkid.js';
+
 const MAT_KHAU_TEST = 'mat-khau-kiem-thu-xuvi';
 
 const KHOI_TAO_BANG_SQL = [
@@ -153,7 +155,7 @@ describe('API XuVi Hub', () => {
     expect(tongHop.tong_quan.gop_y_cho_xem).toBe(1);
     expect(tongHop.tong_quan.du_an_dang_chay).toBe(4); // 3 app và EngForKid
     expect(tongHop.du_an).toHaveLength(3);
-    expect(tongHop.engforkid).toMatchObject({ tong_hoc_vien: 17, url: 'https://engforkid.com' });
+    expect(tongHop.engforkid).toMatchObject({ ok: true, tong_hoc_vien: 17, url: 'https://engforkid.com' });
     expect(tongHop.du_an[0].bieu_do_7_ngay).toHaveLength(7);
 
     // Đổi trạng thái không có mật khẩu -> 401
@@ -935,5 +937,11 @@ describe('API XuVi Hub', () => {
     );
     expect(kq).toEqual({ 1: 'auto', 2: 'auto', 3: 'manual', 4: 'manual', 5: 'manual', 6: 'manual' });
     expect(doanCachMo([don(1, '018', '14:06')], [])).toEqual({});
+  });
+
+  it('EngForKid: app quản lý lỗi hoặc chưa nối thì báo lỗi, không làm hỏng trang', async () => {
+    expect(await layDuLieuEngForKid({})).toMatchObject({ ok: false, loi: 'Chưa nối với app quản lý' });
+    const hong = { laySoLieu: async () => ({ ok: false, loi: 'App quản lý trả mã 500' }) };
+    expect(await layDuLieuEngForKid({ ENGFORKID: hong })).toMatchObject({ ok: false, loi: 'App quản lý trả mã 500' });
   });
 });

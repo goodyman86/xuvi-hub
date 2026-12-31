@@ -13,6 +13,16 @@ export default defineConfig({
         // Bộ đếm giả của SignVN và Lumen VN, cùng cách gọi với bản thật
         workers: [
           {
+            name: 'english-center-crm',
+            modules: true,
+            compatibilityDate: '2026-12-01',
+            script: `import { WorkerEntrypoint } from 'cloudflare:workers';
+              export class HubSoLieu extends WorkerEntrypoint {
+                laySoLieu() { return { ok: true, so_lieu: { tong_hoc_vien: 17, tong_doanh_thu: 1000 } }; }
+              }
+              export default { fetch() { return new Response('ok'); } };`,
+          },
+          {
             name: 'signvn',
             modules: true,
             compatibilityDate: '2026-11-01',
