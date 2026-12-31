@@ -1141,12 +1141,37 @@ function taoTheEngForKid(efk) {
       `${dinhDangSo.format(efk.sap_het_buoi)} / ${dinhDangSo.format(efk.chua_dong_hoc_phi)}`
     ),
     so(
-      'Truy cập hôm nay / tổng',
-      `${dinhDangSo.format(efk.truy_cap.hom_nay)} / ${dinhDangSo.format(efk.truy_cap.tong)}`
+      'Truy cập 30 ngày / tổng',
+      `${efk.truy_cap.ba_muoi_ngay == null ? '—' : dinhDangSo.format(efk.truy_cap.ba_muoi_ngay)} / ${dinhDangSo.format(efk.truy_cap.tong)}`
     )
   );
 
-  the.append(dau, taoPhanTu('div', 'than-the-du-an', luoi, chan));
+  const homNay = taoPhanTu(
+    'div',
+    'luot-hom-nay',
+    taoPhanTu('strong', '', dinhDangSo.format(efk.truy_cap.hom_nay)),
+    taoPhanTu('span', '', 'lượt truy cập hôm nay')
+  );
+  const chiSo = taoPhanTu('div', 'chi-so-du-an', homNay);
+  const ds7Ngay = efk.truy_cap.bay_ngay || [];
+  const homQua = ds7Ngay.at(-2);
+  if (homQua) {
+    const chuHomQua = taoPhanTu(
+      'span',
+      'luot-hom-qua',
+      'hôm qua: ',
+      taoPhanTu('strong', '', dinhDangSo.format(homQua.so_luot))
+    );
+    chuHomQua.title = 'Cả ngày hôm qua';
+    chiSo.append(chuHomQua);
+  }
+  const than = taoPhanTu('div', 'than-the-du-an', chiSo);
+  if (ds7Ngay.length) than.append(taoBieuDo7Ngay(ds7Ngay, efk.ten, 'lượt truy cập'));
+  than.append(luoi);
+  if (efk.chia_se) than.append(taoBadgeChiaSe(efk.chia_se));
+  than.append(chan);
+
+  the.append(dau, than);
   return the;
 }
 
@@ -1350,6 +1375,51 @@ function veKhoiEngForKid(maTab) {
   khoi.replaceChildren(canhBao, dau, luoi, bieuDo);
 }
 
+/* Biểu đồ cột mảnh 7 ngày gần nhất, ngày cuối là hôm nay */
+function taoBieuDo7Ngay(ds7Ngay, ten, donVi) {
+  // Biểu đồ cột mảnh 7 ngày gần nhất
+  const khungBieuDo = document.createElement('div');
+  khungBieuDo.className = 'khung-bieu-do';
+
+  const bieuDo = document.createElement('div');
+  bieuDo.className = 'bieu-do-7-ngay';
+  bieuDo.setAttribute('aria-label', `Biểu đồ ${donVi} 7 ngày gần nhất của ${ten}`);
+
+  const caoNhat = Math.max(1, ...ds7Ngay.map((d) => d.so_luot || 0));
+
+  for (const diem of ds7Ngay) {
+    const cot = document.createElement('div');
+    cot.className = 'cot-ngay';
+    cot.title = `${dinhDangNgayNgan(diem.ngay)}: ${dinhDangSo.format(diem.so_luot)} ${donVi}`;
+
+    const thanh = document.createElement('div');
+    thanh.className = `thanh-cot${diem.so_luot === 0 ? ' rong' : ''}`;
+    const phanTram = diem.so_luot === 0 ? 6 : Math.max(14, Math.round((diem.so_luot / caoNhat) * 100));
+    thanh.style.height = `${phanTram}%`;
+
+    cot.append(thanh);
+    bieuDo.append(cot);
+  }
+
+  const trucNgay = document.createElement('div');
+  trucNgay.className = 'nhan-truc-ngay';
+  const ngayDau = ds7Ngay[0] ? dinhDangNgayNgan(ds7Ngay[0].ngay) : '';
+  const ngayCuoi = ds7Ngay[ds7Ngay.length - 1]
+    ? dinhDangNgayNgan(ds7Ngay[ds7Ngay.length - 1].ngay)
+    : '';
+
+  const mocDau = document.createElement('span');
+  mocDau.textContent = ngayDau;
+  const mocGiua = document.createElement('span');
+  mocGiua.textContent = '7 ngày gần nhất';
+  const mocCuoi = document.createElement('span');
+  mocCuoi.textContent = ngayCuoi;
+  trucNgay.append(mocDau, mocGiua, mocCuoi);
+
+  khungBieuDo.append(bieuDo, trucNgay);
+  return khungBieuDo;
+}
+
 function veLuoiDuAn() {
   // Giữ vị trí đang vuốt khi vẽ lại thẻ
   const viTriVuot = phanTu.luoiDuAn.scrollLeft;
@@ -1421,47 +1491,7 @@ function veLuoiDuAn() {
       chiSo.append(chuHomQua);
     }
 
-    // Biểu đồ cột mảnh 7 ngày gần nhất
-    const khungBieuDo = document.createElement('div');
-    khungBieuDo.className = 'khung-bieu-do';
-
-    const bieuDo = document.createElement('div');
-    bieuDo.className = 'bieu-do-7-ngay';
-    bieuDo.setAttribute('aria-label', `Lượt mở trang 7 ngày gần nhất của ${duAn.ten}`);
-
-    const ds7Ngay = duAn.bieu_do_7_ngay || [];
-    const caoNhat = Math.max(1, ...ds7Ngay.map((d) => d.so_luot || 0));
-
-    for (const diem of ds7Ngay) {
-      const cot = document.createElement('div');
-      cot.className = 'cot-ngay';
-      cot.title = `${dinhDangNgayNgan(diem.ngay)}: ${dinhDangSo.format(diem.so_luot)} lượt mở trang`;
-
-      const thanh = document.createElement('div');
-      thanh.className = `thanh-cot${diem.so_luot === 0 ? ' rong' : ''}`;
-      const phanTram = diem.so_luot === 0 ? 6 : Math.max(14, Math.round((diem.so_luot / caoNhat) * 100));
-      thanh.style.height = `${phanTram}%`;
-
-      cot.append(thanh);
-      bieuDo.append(cot);
-    }
-
-    const trucNgay = document.createElement('div');
-    trucNgay.className = 'nhan-truc-ngay';
-    const ngayDau = ds7Ngay[0] ? dinhDangNgayNgan(ds7Ngay[0].ngay) : '';
-    const ngayCuoi = ds7Ngay[ds7Ngay.length - 1]
-      ? dinhDangNgayNgan(ds7Ngay[ds7Ngay.length - 1].ngay)
-      : '';
-
-    const mocDau = document.createElement('span');
-    mocDau.textContent = ngayDau;
-    const mocGiua = document.createElement('span');
-    mocGiua.textContent = '7 ngày gần nhất';
-    const mocCuoi = document.createElement('span');
-    mocCuoi.textContent = ngayCuoi;
-    trucNgay.append(mocDau, mocGiua, mocCuoi);
-
-    khungBieuDo.append(bieuDo, trucNgay);
+    const khungBieuDo = taoBieuDo7Ngay(duAn.bieu_do_7_ngay || [], duAn.ten, 'lượt mở trang');
 
     // Đơn (riêng Numi) + mục cần xử lý (riêng Lumen VN) + tổng phiên ở lại từ 2 phút
     const tomTatNumi = document.createElement('div');

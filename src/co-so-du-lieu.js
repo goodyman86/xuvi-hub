@@ -1,4 +1,4 @@
-import { DANH_SACH_DU_AN, LOAI_SU_KIEN_CHIA_SE, layMaChiaSe } from './cau-hinh-du-an.js';
+import { DANH_SACH_CHIA_SE, DANH_SACH_DU_AN, LOAI_SU_KIEN_CHIA_SE, layMaChiaSe } from './cau-hinh-du-an.js';
 
 const MUI_GIO_VN = 'Asia/Ho_Chi_Minh';
 
@@ -373,7 +373,7 @@ export async function layThongKeChiaSe(db, mocThoiGian = new Date()) {
     const tatCa = taoBoDemChiaSe();
     const theoDuAn = {};
     const banDoMa = new Map();
-    for (const duAn of DANH_SACH_DU_AN) {
+    for (const duAn of DANH_SACH_CHIA_SE) {
       theoDuAn[duAn.id] = taoBoDemChiaSe();
       banDoMa.set(layMaChiaSe(duAn), theoDuAn[duAn.id]);
     }

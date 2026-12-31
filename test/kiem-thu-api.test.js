@@ -944,4 +944,15 @@ describe('API XuVi Hub', () => {
     const hong = { laySoLieu: async () => ({ ok: false, loi: 'App quản lý trả mã 500' }) };
     expect(await layDuLieuEngForKid({ ENGFORKID: hong })).toMatchObject({ ok: false, loi: 'App quản lý trả mã 500' });
   });
+
+  it('nhận lượt chia sẻ của engforkid.com và trả về cùng số của EngForKid', async () => {
+    const res = await exports.default.fetch('http://example.com/api/track-share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://engforkid.com' },
+      body: JSON.stringify({ du_an: 'engforkid', loai_su_kien: 'share_click', nguon: 'link' }),
+    });
+    expect(res.status).toBe(201);
+    const tk = await layThongKeChiaSe(env.DB);
+    expect(tk.theo_du_an.engforkid.tong.share_click).toBe(1);
+  });
 });
