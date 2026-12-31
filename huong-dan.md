@@ -152,3 +152,50 @@ function taoLinkChiaSe(nguon = 'link') {
 - **Worker**: `GET /api/tong-hop` được cache 120 giây (30 giây khi Numi hoặc Cloudflare Analytics đang lỗi). `?force=1` bỏ qua cache và ghi bản mới. Đổi trạng thái góp ý hoặc xử lý đơn Numi trên hub sẽ xóa cache.
 - **Giao diện**: tự tải lại mỗi 5 phút và khi quay lại app sau ít nhất 2 phút, chỉ khi đang mở và có mạng. Nút ↻ luôn gọi `?force=1`.
 - Header `X-Hub-Cache` cho biết số liệu lấy từ đâu: `HIT-edge`, `HIT-memory`, `MISS` hoặc `BYPASS`.
+
+---
+
+## 6. Đối chiếu đơn NCF của Numi với ngân hàng (Google Apps Script)
+
+Dưới mỗi đơn NCF của Numi có dòng `Bank` (giờ app ngân hàng báo về Apps Script), `Hub` (giờ tạo đơn) và `Mở`. Đơn lệch tiền hoặc nội dung được tô nền nhạt và cộng vào `Cần xem`; bấm `Đã kiểm tra` để gỡ (chỉ lưu trên hub, không đổi đơn bên Numi), nếu sau đó đơn lệch kiểu khác thì tự hiện lại. Chưa có tin khớp thì cột Bank ghi `— Chờ đồng bộ`.
+
+1. Trong `core.js` trên Google Drive, dán 1 dòng này vào `doPost`, ngay **trước** dòng `const key = ...getProperty('APP_KEY')`:
+
+   ```js
+     if (p.hanh_dong === 'doi-chieu-numi') { try { return jsonOut_(docDonNumi_(p)); } catch (err) { return jsonOut_({ ok: false, error: String(err) }); } }
+   ```
+
+   rồi dán hàm này ngay trước `function ingestApp_(p)`:
+
+   ```js
+   /* ---------------- XuVi Hub đọc đối chiếu đơn Numi ----------------
+    * Chỉ đọc, chỉ trả đoạn mã NCF, thời gian và số tiền của tiền VÀO. Không trả số dư, số TK, tên người chuyển.
+    * Khóa riêng ở Script Property NUMI_DOC_KEY (từ 20 ký tự), khác khóa APP_KEY của Phím tắt. */
+   function docDonNumi_(p) {
+     const key = String(PropertiesService.getScriptProperties().getProperty('NUMI_DOC_KEY') || '').trim();
+     if (key.length < 20 || String(p.key || '') !== key) return { ok: false, error: 'unauthorized' };
+     const sh = ss_().getSheetByName(CONFIG.BANK_LEDGERS['Vietcombank']);
+     if (!sh || sh.getLastRow() < 2) return { ok: true, danh_sach: [] };
+     const dung = new RegExp(NUMI_RE.source, 'i');
+     const gan = /ncf[\s._-]*\d{6}[\s._-]*\d{3,4}(?:[\s._-]*[a-z0-9]{1,12})?/i;   // khách gõ sai tên mục vẫn trả về để hub báo lệch
+     const danh_sach = [];
+     sh.getRange(2, 1, sh.getLastRow() - 1, HEADERS.length).getValues().forEach(r => {
+       if (!(r[0] instanceof Date) || !(Number(r[2]) > 0)) return;
+       const nd = String(r[6]).normalize('NFC'), m = nd.match(dung) || nd.match(gan);
+       if (m) danh_sach.push({ as_noi_dung: m[0], as_thoi_gian: r[0].toISOString(), as_so_tien: Math.round(Number(r[2])) });
+     });
+     danh_sach.sort((a, b) => (a.as_thoi_gian < b.as_thoi_gian ? 1 : -1));
+     return { ok: true, danh_sach: danh_sach.slice(0, 1000) };
+   }
+   ```
+
+2. Trong dự án Apps Script nhận thông báo, mở **Cài đặt dự án → Thuộc tính tập lệnh**, thêm `NUMI_DOC_KEY` là một chuỗi ngẫu nhiên từ 20 ký tự.
+
+3. Đặt 2 secret cho XuVi Hub (`NUMI_AS_URL` là link `/exec` mà Phím tắt iPhone đang gọi, `NUMI_AS_KEY` trùng `NUMI_DOC_KEY`):
+
+   ```bash
+   npx wrangler secret put NUMI_AS_URL
+   npx wrangler secret put NUMI_AS_KEY
+   ```
+
+Không cần triển khai lại Apps Script, vì mã nạp `core.js` từ Drive mỗi lần chạy.

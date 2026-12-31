@@ -22,6 +22,7 @@
   --nut-chinh-nen: light-dark(#1e293b, #ecebe6);
   --nut-chinh-chu: light-dark(#ffffff, #141517);
   --loi: light-dark(#b42318, #f07167);
+  --cam: light-dark(#b45309, #f0a35e);
   --numi: #6d28d9;
   --numi-chu: light-dark(#6d28d9, #b7a4ff);
   --bong: 0 2px 8px rgba(15, 23, 42, 0.04);
@@ -1583,6 +1584,129 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Đối chiếu đơn NCF: 3 cột Bank | Hub | Mở thẳng hàng giữa các đơn */
+.doi-chieu-don {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 0;
+  align-content: start;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.moc-doi-chieu {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 10px;
+  border-left: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.moc-doi-chieu b {
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.cho-dong-bo {
+  font-size: 0.72rem;
+  color: var(--chu-mo);
+}
+
+.dong-don-numi[data-lech='tien'] {
+  background-color: color-mix(in srgb, var(--loi) 5%, var(--card));
+}
+
+.dong-don-numi[data-lech='noi-dung'] {
+  background-color: color-mix(in srgb, var(--cam) 6%, var(--card));
+}
+
+.hang-canh-bao {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.hang-canh-bao.da-kiem-tra .canh-bao-lech {
+  --mau-lech: var(--muted);
+  font-weight: 500;
+}
+
+.nut-kiem-tra[aria-pressed='true'] {
+  background-color: var(--nen-phu);
+  color: var(--muted);
+}
+
+.nut-kiem-tra {
+  padding: 2px 9px;
+  font-size: 0.74rem;
+}
+
+/* Khung hẹp: 3 cột nằm thành một hàng riêng dưới thông tin đơn */
+.khung-don-numi {
+  container-type: inline-size;
+}
+
+@container (max-width: 859px) {
+  .dong-don-numi {
+    flex-wrap: wrap;
+  }
+
+  .doi-chieu-don {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .moc-doi-chieu:first-child {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+@container (min-width: 860px) {
+  .dong-don-numi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px 258px;
+  }
+}
+
+.lech-phut {
+  line-height: 1;
+  font-size: 0.72rem;
+}
+
+.lech-phut.tre {
+  font-weight: 600;
+  color: var(--cam);
+}
+
+.canh-bao-lech {
+  --mau-lech: var(--loi);
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mau-lech) 40%, var(--border));
+  background-color: color-mix(in srgb, var(--mau-lech) 9%, var(--card));
+  color: var(--mau-lech);
+  font-size: 0.74rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.canh-bao-lech.cam {
+  --mau-lech: var(--cam);
+}
+
+.ghi-chu-doi-chieu {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .nhan-tt-don {
   padding: 2px 9px;
   border-radius: 999px;
@@ -2294,8 +2418,45 @@ input:focus-visible {
   .dong-don-numi {
     flex-direction: column;
     align-items: stretch;
+    flex-wrap: nowrap;
     gap: 10px;
     padding: 12px;
+  }
+
+  .doi-chieu-don {
+    order: 0;
+    flex: none;
+  }
+
+  .nut-kiem-tra {
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+
+  /* Dòng 1: mã đơn, mã 12 ký tự và số tiền; dài quá thì số tiền tự xuống dòng */
+  .thong-tin-don {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
+  .tieu-de-don-hang {
+    flex-wrap: nowrap;
+    gap: 6px;
+    font-size: 0.84rem;
+    white-space: nowrap;
+  }
+
+  .ma-don-code {
+    padding: 1px 4px;
+    font-size: 0.7rem;
+  }
+
+  .chi-tiet-don-hang {
+    margin: 0;
+    font-size: 0.8rem;
   }
 
   .thao-tac-don-hang {

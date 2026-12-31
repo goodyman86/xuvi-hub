@@ -16,11 +16,14 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
+import { docDanhSachDon, ghepDoiChieu, layGiaoDichAppsScript } from './doi-chieu-ngan-hang.js';
 import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
   capNhatVaSoSanhXemDuNumi,
+  ghiDonDaKiemTra,
   ghiSuKienChiaSe,
+  layDonDaKiemTra,
   layDuLieuTongHop,
   layThongKeChiaSe,
   tangLuotXem,
@@ -338,6 +341,43 @@ export default {
           { ok: true, tim: ketQua.tim, danh_sach: ketQua.danh_sach },
           200
         );
+      }
+
+      // POST /api/numi/doi-chieu { danh_sach, force } — ghép đơn NCF với tin ngân hàng ở Apps Script (chỉ Numi)
+      if (duongDan === '/api/numi/doi-chieu' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const body = await docJsonAnToan(request);
+        const [nguon, daKiemTra] = await Promise.all([
+          layGiaoDichAppsScript(env, { boQuaBoNho: body?.force === true }),
+          layDonDaKiemTra(env.DB),
+        ]);
+        return phanHoiJson(
+          {
+            ok: true,
+            da_cau_hinh: nguon.da_cau_hinh,
+            loi: nguon.loi,
+            theo_don: ghepDoiChieu(docDanhSachDon(body?.danh_sach), nguon.danh_sach, daKiemTra),
+          },
+          200
+        );
+      }
+
+      // POST /api/numi/da-kiem-tra { id, dau_lech, da_kiem_tra } — gỡ đơn lệch khỏi Cần xem (chỉ lưu trên hub)
+      if (duongDan === '/api/numi/da-kiem-tra' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const body = await docJsonAnToan(request);
+        const id = body?.id;
+        const dauLech = typeof body?.dau_lech === 'string' ? body.dau_lech.slice(0, 200) : '';
+        if (!Number.isInteger(id) || id <= 0 || !dauLech || typeof body.da_kiem_tra !== 'boolean') {
+          return phanHoiJson({ ok: false, error: 'Thông tin đơn đã kiểm tra không hợp lệ.' }, 400);
+        }
+
+        await ghiDonDaKiemTra(env.DB, { id, dauLech, daKiemTra: body.da_kiem_tra });
+        return phanHoiJson({ ok: true }, 200);
       }
 
       // POST /api/numi/thao-tac { hanh_dong, id } — đồng bộ xử lý đơn & góp ý 2 chiều với Numi

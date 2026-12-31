@@ -8,3 +8,9 @@ ADMIN_PASSWORD=thay-mat-khau-cua-ban-tai-day
 # NUMI_BYPASS_KEY = trùng với ADMIN_BYPASS_KEY trên Worker numi (cho nút "Xem bản đầy đủ")
 NUMI_ADMIN_KEY=
 NUMI_BYPASS_KEY=
+
+# Đối chiếu đơn NCF của Numi với tin ngân hàng ở Google Apps Script (tùy chọn, xem mục 6 trong huong-dan.md):
+# NUMI_AS_URL = link ứng dụng web https://script.google.com/macros/s/.../exec
+# NUMI_AS_KEY = trùng với Script Property NUMI_DOC_KEY bên Apps Script
+NUMI_AS_URL=
+NUMI_AS_KEY=
