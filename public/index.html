@@ -3,20 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#FAF8F4" />
     <script>
       try {
-        const cheDoLuu = localStorage.getItem('xuvihub_theme');
-        if (cheDoLuu === 'light' || cheDoLuu === 'dark') {
-          document.querySelector('meta[name="color-scheme"]').content = cheDoLuu;
+        // Mặc định nền sáng, chỉ dùng nền tối khi người dùng đã tự bật
+        if (localStorage.getItem('xuvihub_theme') === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#141517';
         }
       } catch {
         // Bỏ qua nếu trình duyệt chặn localStorage
       }
     </script>
     <title>XuVi Hub</title>
-    <meta name="theme-color" content="#F7F6F2" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="XuVi Hub" />
@@ -27,69 +27,77 @@
     <link rel="stylesheet" href="/giao-dien.css" />
   </head>
   <body>
+    <div class="sticky-top">
+      <div class="ruot-sticky">
+        <header class="thanh-dau">
+          <div class="thuong-hieu">
+            <img src="/logo.svg" alt="" class="logo-hub" width="38" height="38" />
+            <div>
+              <h1>XuVi Hub</h1>
+              <span id="ngay-hien-tai" class="ngay-nho" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div class="hanh-dong-dau">
+            <button
+              type="button"
+              id="nut-lam-moi"
+              class="nut-phang nut-icon-dau an"
+              title="Cập nhật lại số liệu"
+              aria-label="Làm mới số liệu"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="nut-doi-nen"
+              class="nut-phang nut-icon-dau"
+              title="Đổi chế độ sáng tối"
+              aria-label="Đổi chế độ sáng tối"
+            >
+              <span class="nhan-sang" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              </span>
+              <span class="nhan-toi" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="5" />
+                  <line x1="12" y1="1" x2="12" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="23" />
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                  <line x1="1" y1="12" x2="3" y2="12" />
+                  <line x1="21" y1="12" x2="23" y2="12" />
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                </svg>
+              </span>
+            </button>
+            <button
+              type="button"
+              id="nut-khoa"
+              class="nut-phang nut-icon-dau an"
+              title="Đăng xuất"
+              aria-label="Đăng xuất"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          </div>
+        </header>
+        <!-- Thanh pill chuyển dự án, dieu-khien.js dựng nút theo danh sách dự án -->
+        <nav id="thanh-workspace" class="thanh-workspace an" role="tablist" aria-label="Chuyển không gian dự án"></nav>
+      </div>
+    </div>
+
     <div class="khung-trang">
-      <header class="thanh-dau">
-        <div class="thuong-hieu">
-          <img src="/logo.svg" alt="" class="logo-hub" width="28" height="28" />
-          <h1>XuVi Hub</h1>
-          <span id="ngay-hien-tai" class="ngay-nho" aria-live="polite"></span>
-        </div>
-
-        <div class="hanh-dong-dau">
-          <button
-            type="button"
-            id="nut-lam-moi"
-            class="nut-phang nut-icon-dau an"
-            title="Cập nhật lại số liệu"
-            aria-label="Làm mới số liệu"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <polyline points="21 3 21 9 15 9" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            id="nut-doi-nen"
-            class="nut-phang nut-icon-dau"
-            title="Đổi chế độ sáng tối"
-            aria-label="Đổi chế độ sáng tối"
-          >
-            <span class="nhan-sang" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            </span>
-            <span class="nhan-toi" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="5" />
-                <line x1="12" y1="1" x2="12" y2="3" />
-                <line x1="12" y1="21" x2="12" y2="23" />
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-                <line x1="1" y1="12" x2="3" y2="12" />
-                <line x1="21" y1="12" x2="23" y2="12" />
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-              </svg>
-            </span>
-          </button>
-          <button
-            type="button"
-            id="nut-khoa"
-            class="nut-phang nut-icon-dau an"
-            title="Đăng xuất"
-            aria-label="Đăng xuất"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
-          </button>
-        </div>
-      </header>
-
       <!-- Màn hình chờ kiểm tra phiên khi tải lại trang (tránh nháy màn đăng nhập) -->
       <main id="man-cho" class="man-cho" aria-live="polite">
         <p class="ghi-chu-nho">Đang kiểm tra phiên đăng nhập…</p>
@@ -155,28 +163,24 @@
 
       <!-- Nội dung chính 1 trang duy nhất -->
       <main id="noi-dung-chinh" class="noi-dung-chinh an">
-        <!-- Hàng trên cùng: 4 con số lớn -->
+        <!-- Dải KPI 1 hàng: 4 chỉ số trong 1 thẻ -->
         <section class="luoi-so-lieu" aria-label="Số liệu nhanh">
-          <article class="o-so">
-            <span class="nhan-so">Hôm nay</span>
+          <div class="o-so" title="Tổng lượt xem các web hôm nay">
             <strong id="so-hom-nay" class="gia-tri-so">0</strong>
-            <span class="ghi-chu-o">Tổng lượt xem các web hôm nay</span>
-          </article>
-          <article class="o-so">
-            <span class="nhan-so">7 ngày qua</span>
+            <span class="nhan-so">Hôm nay</span>
+          </div>
+          <div class="o-so" title="Cộng dồn lượt xem 7 ngày gần nhất">
             <strong id="so-bay-ngay" class="gia-tri-so">0</strong>
-            <span class="ghi-chu-o">Cộng dồn lượt xem 7 ngày gần nhất</span>
-          </article>
-          <article class="o-so">
-            <span class="nhan-so">Góp ý chờ xem</span>
+            <span class="nhan-so">7 ngày</span>
+          </div>
+          <div class="o-so" title="Góp ý mới và đang ngó chưa xong">
             <strong id="so-cho-xem" class="gia-tri-so">0</strong>
-            <span class="ghi-chu-o">Góp ý mới &amp; đang ngó chưa xong</span>
-          </article>
-          <article class="o-so">
-            <span class="nhan-so">Dự án đang chạy</span>
+            <span class="nhan-so">Góp ý</span>
+          </div>
+          <div class="o-so" title="Số web đang theo dõi tại đây">
             <strong id="so-du-an" class="gia-tri-so">0</strong>
-            <span class="ghi-chu-o">Số web đang theo dõi tại đây</span>
-          </article>
+            <span class="nhan-so">Dự án</span>
+          </div>
         </section>
 
         <!-- Khu giữa: 3 thẻ dự án -->
@@ -186,13 +190,14 @@
             <span id="trang-thai-tai" class="ghi-chu-nho" aria-live="polite"></span>
           </div>
           <div id="luoi-du-an" class="luoi-du-an"></div>
+          <div id="cham-trang" class="cham-trang" aria-hidden="true"></div>
         </section>
 
         <!-- Khu thống kê & đơn hàng Numi -->
         <section id="khu-don-numi" class="khu-vuc" aria-labelledby="tieu-de-don-numi">
           <div class="dau-khu-vuc dau-gop-y">
             <div class="tieu-de-co-cham">
-              <span class="cham-mau" style="background-color: #7c5cfa" aria-hidden="true"></span>
+              <span class="cham-mau" style="background-color: var(--numi)" aria-hidden="true"></span>
               <h2 id="tieu-de-don-numi">Numi · Thống kê &amp; Đơn hàng</h2>
             </div>
             <div class="hanh-dong-don-numi">
