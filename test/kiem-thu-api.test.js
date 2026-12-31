@@ -5,6 +5,7 @@ import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../
 import { layDangXem } from '../src/dang-xem.js';
 import { buGopYSignVN } from '../src/gop-y-signvn.js';
 import { datTenNguon, gopTheoTen, layMocBatDau, layNguonKhach } from '../src/nguon-khach.js';
+import { layThongKeMotSite } from '../src/thong-ke-cloudflare.js';
 import { layViecLumen } from '../src/viec-lumen.js';
 import {
   doanCachMo,
@@ -575,7 +576,8 @@ describe('API XuVi Hub', () => {
     ).run();
 
     const soLan = await Promise.all([buGopYSignVN(env), buGopYSignVN(env)]);
-    expect(soLan[0] + soLan[1]).toBe(2);
+    expect(soLan[0].vua_bu + soLan[1].vua_bu).toBe(2);
+    expect(soLan[0]).toMatchObject({ tong: 5, may_thu: 1 });
 
     const res = await exports.default.fetch('http://example.com/api/tong-hop', {
       headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
@@ -619,6 +621,20 @@ describe('API XuVi Hub', () => {
     const { viec_lumen: viec } = await (await goi({ id: 3 })).json();
     expect(viec.tong).toBe(3);
     expect(viec.danh_sach.map((m) => m.id)).toEqual([1, 2, 5]);
+  });
+
+  it('số Cloudflare: cộng từ từng ngày, hỏi lại khi bị lấy mẫu, mốc dài không nhỏ hơn mốc ngắn', async () => {
+    const dong = (visits, sampleInterval) => [{ count: visits, sum: { visits }, avg: { sampleInterval } }];
+    const cacLan = [
+      { n0: dong(10, 10), n1: dong(3, 1), n20: dong(40, 10) },
+      { n0: dong(8, 1), n1: [], n20: dong(35, 1) },
+    ];
+    let lan = 0;
+    const kq = await layThongKeMotSite({}, 'thu.example', true, async () =>
+      Response.json({ data: { viewer: { accounts: [cacLan[lan++]] } } })
+    );
+    expect(lan).toBe(2);
+    expect([kq.hom_nay, kq.bay_ngay, kq.ba_muoi_ngay].map((m) => m.visits)).toEqual([8, 11, 46]);
   });
 
   it('gộp nguồn khách và thiết bị theo visits, app lỗi không kéo app khác', async () => {

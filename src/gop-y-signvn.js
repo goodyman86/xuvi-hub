@@ -10,16 +10,21 @@ const LECH_TOI_DA_GIAY = 300; // cùng nội dung, lệch giờ trong khoảng n
 
 /**
  * @param {Record<string, any>} env
- * @returns {Promise<number | null>} số góp ý vừa bù, null khi chưa đọc được
+ * @returns {Promise<{ tong: number, may_thu: number, vua_bu: number } | null>} null khi chưa đọc được
  */
 export async function buGopYSignVN(env, bayGio = Date.now()) {
   try {
     const hopThu = env.HOP_THU_SIGNVN;
     const cacThu = await choCoHan(hopThu.get(hopThu.idFromName('signvn')).list());
+    const tomTat = {
+      tong: cacThu.length,
+      may_thu: cacThu.filter((r) => r.nguon !== 'nguoi').length,
+      vua_bu: 0,
+    };
     const canXet = cacThu.filter(
       (r) => r.nguon === 'nguoi' && r.t && bayGio - Date.parse(r.luc) > CHO_BAN_CUA_TRINH_DUYET_MS
     );
-    if (!canXet.length) return 0;
+    if (!canXet.length) return tomTat;
 
     // Một câu lệnh cho mỗi thư, tự bỏ qua khi hub đã có, nên hai lượt tải cùng lúc cũng không chép trùng
     const chen = env.DB.prepare(
@@ -42,7 +47,8 @@ export async function buGopYSignVN(env, bayGio = Date.now()) {
           )
         )
     );
-    return ketQua.reduce((tong, kq) => tong + (kq.meta?.changes || 0), 0);
+    tomTat.vua_bu = ketQua.reduce((tong, kq) => tong + (kq.meta?.changes || 0), 0);
+    return tomTat;
   } catch (loi) {
     console.error(
       JSON.stringify({

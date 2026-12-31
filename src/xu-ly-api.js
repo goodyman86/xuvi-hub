@@ -124,7 +124,10 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     viecLumen,
     nguonKhach,
   ] = await Promise.all([
-    buGopYSignVN(env).then(() => layDuLieuTongHop(env.DB, DANH_SACH_DU_AN)),
+    buGopYSignVN(env).then(async (hopThuSignVN) => ({
+      ...(await layDuLieuTongHop(env.DB, DANH_SACH_DU_AN)),
+      hop_thu_signvn: hopThuSignVN,
+    })),
     layDuLieuNumi(env),
     layThongKeChiaSeNumi(env, locChiaSe),
     layThongKeCloudflarePhu(env, { boQuaCache }),
