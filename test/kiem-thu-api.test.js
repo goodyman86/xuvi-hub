@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
 import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
+import { datTenNguon, gopTheoTen, layNguonKhach } from '../src/nguon-khach.js';
 import { layViecLumen } from '../src/viec-lumen.js';
 import {
   doanCachMo,
@@ -567,6 +568,63 @@ describe('API XuVi Hub', () => {
     expect(chu).not.toContain('rieng-tu');
 
     expect(await layViecLumen({})).toBeNull();
+  });
+
+  it('gộp nguồn khách và thiết bị theo visits, app lỗi không kéo app khác', async () => {
+    const ten = {
+      '': 'Mở thẳng',
+      'l.facebook.com': 'Facebook',
+      'com.facebook.katana': 'Facebook',
+      'www.google.com.vn': 'Google',
+      'mail.google.com': 'Gmail',
+      'com.zing.zalo': 'Zalo',
+      'zalo.me': 'Zalo',
+      'signvn.goodyman86-a14.workers.dev': 'SignVN',
+      'notfacebook.com': 'notfacebook.com',
+    };
+    for (const [host, mong] of Object.entries(ten)) expect(datTenNguon(host)).toBe(mong);
+
+    const nhom = [5, 4, 3, 0].map((visits, i) => ({ sum: { visits }, dimensions: { x: `n${i}` } }));
+    expect(gopTheoTen(nhom, (d) => d.x, 1)).toEqual({
+      tong: 12,
+      dong: [
+        { ten: 'n0', visits: 5 },
+        { ten: 'Khác', visits: 7 },
+      ],
+    });
+
+    expect(await layNguonKhach({})).toBeNull();
+    const im = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const kq = await layNguonKhach(
+      { CF_ACCOUNT_ID: 'a', CF_ANALYTICS_TOKEN: 'b' },
+      {
+        boQuaCache: true,
+        fetchImpl: async (_url, init) => {
+          const { host } = JSON.parse(init.body).variables;
+          if (host.startsWith('gio-le')) return Response.json({ errors: [{ message: 'hết hạn mức' }] });
+          return Response.json({
+            data: {
+              viewer: {
+                accounts: [
+                  {
+                    nguon: [
+                      { sum: { visits: 6 }, dimensions: { refererHost: 'm.facebook.com' } },
+                      { sum: { visits: 2 }, dimensions: { refererHost: 'l.facebook.com' } },
+                      { sum: { visits: 0 }, dimensions: { refererHost: host } },
+                    ],
+                    thiet_bi: [{ sum: { visits: 8 }, dimensions: { deviceType: 'mobile' } }],
+                  },
+                ],
+              },
+            },
+          });
+        },
+      }
+    );
+    im.mockRestore();
+    expect(kq.numi.nguon).toEqual({ tong: 8, dong: [{ ten: 'Facebook', visits: 8 }] });
+    expect(kq.signvn.thiet_bi.dong).toEqual([{ ten: 'Điện thoại', visits: 8 }]);
+    expect(kq.lumenvn).toEqual({ ok: false, loi: 'hết hạn mức' });
   });
 
   it('cache GET /api/tong-hop, force=1 lấy số mới, đổi trạng thái góp ý thì xóa cache', async () => {
