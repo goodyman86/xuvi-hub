@@ -910,13 +910,7 @@ function veLuoiDuAn() {
     chuHomNay.textContent = 'lượt xem hôm nay';
     homNayWrap.append(soHomNay, chuHomNay);
 
-    const tongLuot = document.createElement('span');
-    tongLuot.className = 'tong-luot';
-    const soTong = document.createElement('strong');
-    soTong.textContent = dinhDangSo.format(duAn.tong_luot_xem || 0);
-    tongLuot.append('Hub ghi nhận: ', soTong);
-
-    chiSo.append(homNayWrap, tongLuot);
+    chiSo.append(homNayWrap);
 
     // Biểu đồ cột mảnh 7 ngày gần nhất
     const khungBieuDo = document.createElement('div');

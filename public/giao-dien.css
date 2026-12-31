@@ -702,18 +702,7 @@ input:focus-visible {
   letter-spacing: -0.02em;
 }
 
-/* Giữ ở góc phải cả khi xuống dòng trên điện thoại */
-.tong-luot {
-  margin-left: auto;
-}
-
-.tong-luot strong {
-  color: var(--text);
-  font-weight: 650;
-}
-
-.luot-hom-nay span,
-.tong-luot {
+.luot-hom-nay span {
   font-size: 0.82rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
