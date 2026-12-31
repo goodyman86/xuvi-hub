@@ -1622,9 +1622,27 @@ input:focus-visible {
   background-color: color-mix(in srgb, var(--cam) 6%, var(--card));
 }
 
-.canh-bao-lech {
+.hang-canh-bao {
   grid-column: 1 / -1;
-  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.hang-canh-bao.da-kiem-tra .canh-bao-lech {
+  --mau-lech: var(--muted);
+  font-weight: 500;
+}
+
+.nut-kiem-tra[aria-pressed='true'] {
+  background-color: var(--nen-phu);
+  color: var(--muted);
+}
+
+.nut-kiem-tra {
+  padding: 2px 9px;
+  font-size: 0.74rem;
 }
 
 /* Khung hẹp: 3 cột nằm thành một hàng riêng dưới thông tin đơn */
@@ -2408,6 +2426,11 @@ input:focus-visible {
   .doi-chieu-don {
     order: 0;
     flex: none;
+  }
+
+  .nut-kiem-tra {
+    min-height: 32px;
+    padding: 4px 10px;
   }
 
   /* Dòng 1: mã đơn, mã 12 ký tự và số tiền; dài quá thì số tiền tự xuống dòng */

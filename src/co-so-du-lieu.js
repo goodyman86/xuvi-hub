@@ -399,3 +399,57 @@ export async function layThongKeChiaSe(db, mocThoiGian = new Date()) {
     return null;
   }
 }
+
+/** Tự tạo bảng don_da_kiem_tra, vì deploy từ GitHub không chạy migration trên remote. */
+async function damBaoBangDaKiemTra(db) {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS don_da_kiem_tra (
+        don_id INTEGER PRIMARY KEY,
+        dau_lech TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+}
+
+/**
+ * Đánh dấu (hoặc bỏ đánh dấu) một đơn Numi bị lệch là đã kiểm tra.
+ * @param {D1Database} db
+ * @param {{ id: number, dauLech: string, daKiemTra: boolean }} thamSo
+ */
+export async function ghiDonDaKiemTra(db, { id, dauLech, daKiemTra }) {
+  await damBaoBangDaKiemTra(db);
+  if (!daKiemTra) {
+    await db.prepare('DELETE FROM don_da_kiem_tra WHERE don_id = ?').bind(id).run();
+    return;
+  }
+  await db
+    .prepare(
+      `INSERT INTO don_da_kiem_tra (don_id, dau_lech) VALUES (?, ?)
+       ON CONFLICT (don_id) DO UPDATE SET dau_lech = excluded.dau_lech, created_at = datetime('now')`
+    )
+    .bind(id, dauLech)
+    .run();
+}
+
+/**
+ * Lấy các đơn đã kiểm tra: { id: dau_lech }. Lỗi thì trả rỗng, đơn lệch vẫn hiện để không bị sót.
+ * @param {D1Database} db
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function layDonDaKiemTra(db) {
+  try {
+    await damBaoBangDaKiemTra(db);
+    const { results } = await db.prepare('SELECT don_id, dau_lech FROM don_da_kiem_tra').all();
+    return Object.fromEntries((results || []).map((d) => [d.don_id, d.dau_lech]));
+  } catch (loi) {
+    console.error(
+      JSON.stringify({
+        message: 'loi_lay_don_da_kiem_tra',
+        error: loi instanceof Error ? loi.message : String(loi),
+      })
+    );
+    return {};
+  }
+}

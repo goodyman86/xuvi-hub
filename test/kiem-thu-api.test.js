@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
-import { capNhatVaSoSanhXemDuNumi, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
+import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
 import {
   ghepDoiChieu,
@@ -736,5 +736,29 @@ describe('API XuVi Hub', () => {
     const res = await goi({ Authorization: `Bearer ${MAT_KHAU_TEST}` });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, da_cau_hinh: false, theo_don: {} });
+  });
+
+  it('đánh dấu đơn lệch đã kiểm tra, bỏ đánh dấu và hiện lại khi lệch kiểu khác', async () => {
+    const goi = (body, headers = { Authorization: `Bearer ${MAT_KHAU_TEST}` }) =>
+      exports.default.fetch('http://example.com/api/numi/da-kiem-tra', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+    const don = [{ id: 7, tieu_de: 'NCF 301226 050 IQ', gia: 20000 }];
+    const gd = (so_tien) => [{ noi_dung: 'NCF 301226 050 IQ', so_tien, thoi_gian: 1 }];
+    const { dau_lech } = ghepDoiChieu(don, gd(15000))[7];
+
+    expect((await goi({ id: 7, dau_lech, da_kiem_tra: true }, {})).status).toBe(401);
+    expect((await goi({ id: 7, dau_lech: '', da_kiem_tra: true })).status).toBe(400);
+
+    expect((await goi({ id: 7, dau_lech, da_kiem_tra: true })).status).toBe(200);
+    const daLuu = await layDonDaKiemTra(env.DB);
+    expect(ghepDoiChieu(don, gd(15000), daLuu)[7]).toMatchObject({ lech_tien: true, da_kiem_tra: true });
+    expect(ghepDoiChieu(don, gd(5000), daLuu)[7].da_kiem_tra).toBe(false);
+    expect(ghepDoiChieu(don, gd(20000), daLuu)[7]).toMatchObject({ dau_lech: '', da_kiem_tra: false });
+
+    await goi({ id: 7, dau_lech, da_kiem_tra: false });
+    expect(await layDonDaKiemTra(env.DB)).toEqual({});
   });
 });

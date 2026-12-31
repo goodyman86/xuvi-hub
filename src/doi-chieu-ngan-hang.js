@@ -47,8 +47,9 @@ export function tinhLechPhut(hubMs, bankMs) {
  * Ghép từng đơn với giao dịch ngân hàng. Đơn không có giao dịch thì không có trong kết quả.
  * @param {Array<{ id: number, tieu_de: string, gia: number, tao_luc?: number, mo_luc?: number }>} dsDon
  * @param {Array<{ noi_dung: string, thoi_gian: number, so_tien: number }>} dsGiaoDich
+ * @param {Record<string, string>} [daKiemTra] dấu lệch của các đơn chủ web đã kiểm tra
  */
-export function ghepDoiChieu(dsDon, dsGiaoDich) {
+export function ghepDoiChieu(dsDon, dsGiaoDich, daKiemTra = {}) {
   const theoSoDon = new Map();
   for (const gd of dsGiaoDich) {
     const soDon = docSoDon(gd.noi_dung);
@@ -70,13 +71,21 @@ export function ghepDoiChieu(dsDon, dsGiaoDich) {
       (a, b) => diem(b) - diem(a) || a.thoi_gian - b.thoi_gian
     )[0];
 
+    const lechTien = chon.so_tien !== don.gia;
+    const lechNoiDung = !dungNoiDung(chon);
+    // Lệch kiểu khác thì dấu khác, nên lần kiểm tra cũ không che lệch mới
+    const dauLech =
+      lechTien || lechNoiDung ? `${chon.so_tien}/${don.gia}/${chuanHoaMaNcf(chon.noi_dung)}` : '';
+
     ketQua[don.id] = {
       as_noi_dung: chon.noi_dung,
       as_thoi_gian: new Date(chon.thoi_gian).toISOString(),
       as_so_tien: chon.so_tien,
       so_lan_chuyen: ungVien.length,
-      lech_tien: chon.so_tien !== don.gia,
-      lech_noi_dung: !dungNoiDung(chon),
+      lech_tien: lechTien,
+      lech_noi_dung: lechNoiDung,
+      dau_lech: dauLech,
+      da_kiem_tra: dauLech !== '' && daKiemTra[don.id] === dauLech,
       lech_phut_hub: tinhLechPhut(don.tao_luc, chon.thoi_gian),
       lech_phut_mo: tinhLechPhut(don.mo_luc, chon.thoi_gian),
     };

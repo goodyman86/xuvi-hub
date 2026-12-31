@@ -1360,11 +1360,13 @@ function taoDoiChieuDon(don) {
     khung.append(el);
     return el;
   };
+  const hangCanhBao = document.createElement('div');
+  hangCanhBao.className = `hang-canh-bao${bank?.da_kiem_tra ? ' da-kiem-tra' : ''}`;
   const themCanhBao = (chu, lop = '') => {
     const el = document.createElement('span');
     el.className = `canh-bao-lech${lop}`;
     el.textContent = chu;
-    khung.append(el);
+    hangCanhBao.append(el);
   };
 
   const mocBank = themMoc('Bank', bank?.as_thoi_gian);
@@ -1387,12 +1389,55 @@ function taoDoiChieuDon(don) {
   }
   if (bank?.lech_noi_dung) themCanhBao(`Lệch nội dung: Bank "${bank.as_noi_dung}"`, ' cam');
   if (bank?.so_lan_chuyen > 1) themCanhBao(`Bank nhận ${bank.so_lan_chuyen} lần`, ' cam');
+  if (bank?.dau_lech) {
+    const nut = document.createElement('button');
+    nut.type = 'button';
+    nut.className = 'nut-nho nut-kiem-tra';
+    nut.textContent = bank.da_kiem_tra ? '✓ Đã kiểm tra' : 'Đã kiểm tra';
+    nut.setAttribute('aria-pressed', String(bank.da_kiem_tra));
+    nut.title = bank.da_kiem_tra
+      ? 'Bấm lần nữa để đưa đơn này trở lại Cần xem'
+      : 'Gỡ đơn này khỏi Cần xem, không đổi gì bên Numi';
+    nut.addEventListener('click', () => danhDauDaKiemTra(don.id, !bank.da_kiem_tra, nut));
+    hangCanhBao.append(nut);
+  }
+  if (hangCanhBao.childElementCount) khung.append(hangCanhBao);
   return khung;
 }
 
-// 'tien', 'noi-dung' hoặc '' theo kết quả đối chiếu với bank
+async function danhDauDaKiemTra(id, daKiemTra, nut) {
+  const bank = trangThai.doiChieuNumi.theoDon[id];
+  if (!bank) return;
+  nut.disabled = true;
+  try {
+    const { ok, status, duLieu } = await goiApi('/api/numi/da-kiem-tra', {
+      method: 'POST',
+      body: { id, dau_lech: bank.dau_lech, da_kiem_tra: daKiemTra },
+    });
+    if (status === 401) {
+      hienManKhoa('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      return;
+    }
+    if (!ok || !duLieu.ok) {
+      hienThongBao(duLieu.error || 'Chưa lưu được, bạn thử lại nhé.');
+      return;
+    }
+    trangThai.doiChieuNumi.luot += 1; // bỏ lượt đối chiếu đang chạy, vì có thể đọc trước lúc lưu
+    const moiNhat = trangThai.doiChieuNumi.theoDon[id];
+    if (moiNhat?.dau_lech === bank.dau_lech) moiNhat.da_kiem_tra = daKiemTra;
+    veLaiDoiChieuNumi();
+    hienThongBao(daKiemTra ? 'Đã gỡ đơn khỏi Cần xem.' : 'Đã đưa đơn trở lại Cần xem.');
+  } catch {
+    hienThongBao('Lỗi kết nối, chưa lưu được.');
+  } finally {
+    nut.disabled = false;
+  }
+}
+
+// 'tien', 'noi-dung' hoặc '' nếu khớp bank hoặc đã kiểm tra xong
 function kieuLechDon(don) {
   const bank = trangThai.doiChieuNumi.theoDon[don.id];
+  if (bank?.da_kiem_tra) return '';
   return bank?.lech_tien ? 'tien' : bank?.lech_noi_dung ? 'noi-dung' : '';
 }
 
