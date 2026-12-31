@@ -1335,7 +1335,7 @@ function dinhDangLechPhut(phut) {
   return `(${phut > 0 ? '+' : '−'}${chu})`;
 }
 
-// Dòng Bank / Hub / Mở dưới mỗi đơn, kèm cảnh báo lệch tiền hoặc lệch nội dung
+// Ba cột Bank | Hub | Mở của mỗi đơn, kèm cảnh báo lệch tiền hoặc lệch nội dung
 function taoDoiChieuDon(don) {
   const bank = trangThai.doiChieuNumi.theoDon[don.id];
   const khung = document.createElement('div');
@@ -1346,15 +1346,18 @@ function taoDoiChieuDon(don) {
     const el = document.createElement('span');
     el.className = 'moc-doi-chieu';
     const ten = document.createElement('b');
-    ten.textContent = `${nhan}:`;
-    el.append(ten, ` ${moc ? dinhDangGioNgay(moc) : '—'}`);
+    ten.textContent = nhan;
+    el.append(ten);
     if (lechPhut) {
       const phu = document.createElement('small');
       phu.className = `lech-phut${lechPhut > 0 ? ' tre' : ''}`;
       phu.textContent = dinhDangLechPhut(lechPhut);
       phu.title = `${lechPhut > 0 ? 'Trễ' : 'Sớm'} hơn giờ bank báo ${Math.abs(lechPhut)} phút`;
-      el.append(' ', phu);
+      ten.append(' ', phu);
     }
+    const gio = document.createElement('span');
+    gio.textContent = moc ? dinhDangGioNgay(moc) : '—';
+    el.append(gio);
     khung.append(el);
     return el;
   };
@@ -1369,8 +1372,8 @@ function taoDoiChieuDon(don) {
   mocBank.title = bank
     ? `Nội dung: ${bank.as_noi_dung} · ${dinhDangTien(bank.as_so_tien)}`
     : 'Chưa có tin ngân hàng khớp đơn này';
-  if (don.tao_luc) themMoc('Hub', don.tao_luc, bank?.lech_phut_hub);
-  if (don.mo_luc) themMoc('Mở', don.mo_luc, bank?.lech_phut_mo);
+  themMoc('Hub', don.tao_luc, bank?.lech_phut_hub);
+  themMoc('Mở', don.mo_luc, bank?.lech_phut_mo);
 
   if (bank?.lech_tien) {
     themCanhBao(`Lệch tiền: Bank ${dinhDangTien(bank.as_so_tien)} ≠ Hub ${dinhDangTien(don.gia)}`);
@@ -1454,7 +1457,7 @@ function taoDongDonNumi(don) {
   chiTiet.className = 'chi-tiet-don-hang';
   chiTiet.textContent = don.tao_luc ? don.chi_tiet_gon : don.chi_tiet;
 
-  trai.append(dongTieuDe, chiTiet, taoDoiChieuDon(don));
+  trai.append(dongTieuDe, chiTiet);
 
   const cumPhai = document.createElement('div');
   cumPhai.className = 'thao-tac-don-hang';
@@ -1488,7 +1491,7 @@ function taoDongDonNumi(don) {
   });
 
   cumPhai.append(nhanTt, nutChinhDon, nutXoaDon);
-  dong.append(trai, cumPhai);
+  dong.append(trai, taoDoiChieuDon(don), cumPhai);
   return dong;
 }
 
