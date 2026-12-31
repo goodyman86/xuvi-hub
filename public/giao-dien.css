@@ -717,7 +717,7 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Đơn + lượt ghé thăm (riêng thẻ Numi) */
+/* Đơn + số phiên ở lại từ 2 phút (riêng thẻ Numi) */
 .tom-tat-numi {
   display: flex;
   flex-direction: column;
@@ -747,6 +747,14 @@ input:focus-visible {
 
 .dong-ghe-tham {
   cursor: help;
+}
+
+.icon-dong-ho svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 5px;
+  vertical-align: -0.13em;
 }
 
 /* Bảng nhỏ Cloudflare Web Analytics trong thẻ SignVN & Lumen VN */

@@ -687,7 +687,7 @@ function veLuoiDuAn() {
     tongLuot.className = 'tong-luot';
     const soTong = document.createElement('strong');
     soTong.textContent = dinhDangSo.format(duAn.tong_luot_xem || 0);
-    tongLuot.append('Tổng: ', soTong, ' lượt');
+    tongLuot.append('Hub ghi nhận: ', soTong);
 
     chiSo.append(homNayWrap, tongLuot);
 
@@ -733,7 +733,7 @@ function veLuoiDuAn() {
 
     khungBieuDo.append(bieuDo, trucNgay);
 
-    // Đơn + lượt ghé thăm tất cả, riêng cho thẻ Numi
+    // Đơn + số phiên ở lại từ 2 phút, riêng cho thẻ Numi
     const tomTatNumi = document.createElement('div');
     tomTatNumi.className = 'tom-tat-numi';
 
@@ -756,10 +756,15 @@ function veLuoiDuAn() {
     if (truyCap) {
       const dongGheTham = document.createElement('div');
       dongGheTham.className = 'dong-ghe-tham';
-      dongGheTham.title = 'Một lượt được tính khi khách ở lại đủ 2 phút.';
+      dongGheTham.title = 'Chỉ tính khi khách ở lại web đủ 2 phút';
       const soGheTham = document.createElement('strong');
       soGheTham.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
-      dongGheTham.append(soGheTham, ' lượt ghé thăm tất cả');
+      const dongHo = document.createElement('span');
+      dongHo.className = 'icon-dong-ho';
+      dongHo.setAttribute('aria-hidden', 'true');
+      dongHo.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+      dongGheTham.append(dongHo, soGheTham, ' phiên ở lại ≥ 2p');
       tomTatNumi.append(dongGheTham);
     }
 
