@@ -1560,6 +1560,13 @@ input:focus-visible {
   overflow: hidden;
 }
 
+.ten-khoi-don {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
 .tom-tat-don-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
