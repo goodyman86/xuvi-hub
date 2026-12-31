@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
 import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
+import { layViecLumen } from '../src/viec-lumen.js';
 import {
   doanCachMo,
   ghepDoiChieu,
@@ -555,6 +556,17 @@ describe('API XuVi Hub', () => {
       signvn: { dang_xem: null, phien_o_lai: null },
       lumenvn: { dang_xem: null, phien_o_lai: null },
     });
+  });
+
+  it('đếm mục chưa xử lý của Lumen VN, bỏ góp ý và mục đã xong, không lộ nội dung', async () => {
+    const res = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    const chu = await res.text();
+    expect(JSON.parse(chu).viec_lumen).toEqual({ tong: 4, them: 2, sua: 1, loi: 1, baocao: 0 });
+    expect(chu).not.toContain('rieng-tu');
+
+    expect(await layViecLumen({})).toBeNull();
   });
 
   it('cache GET /api/tong-hop, force=1 lấy số mới, đổi trạng thái góp ý thì xóa cache', async () => {

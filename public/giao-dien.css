@@ -708,6 +708,19 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Giữ ở góc phải cả khi xuống dòng trên điện thoại */
+.luot-hom-qua {
+  margin-left: auto;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.luot-hom-qua strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
 /* Biểu đồ cột mảnh 7 ngày */
 .khung-bieu-do {
   padding-top: 4px;

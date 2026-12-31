@@ -16,6 +16,7 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
+import { layViecLumen } from './viec-lumen.js';
 import {
   doanCachMo,
   docDanhSachDon,
@@ -111,13 +112,14 @@ function phanHoiTongHop(noiDung, nguonCache) {
  * @param {boolean} boQuaCache
  */
 async function taoTongHop(env, locChiaSe, boQuaCache) {
-  const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa, dangXem] = await Promise.all([
+  const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa, dangXem, viecLumen] = await Promise.all([
     layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
     layDuLieuNumi(env),
     layThongKeChiaSeNumi(env, locChiaSe),
     layThongKeCloudflarePhu(env, { boQuaCache }),
     layThongKeChiaSe(env.DB),
     layDangXem(env),
+    layViecLumen(env),
   ]);
 
   let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -157,6 +159,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
       thong_ke_numi: thongKeNumi,
       chia_se_numi: chiaSeNumi,
       cf_analytics_phu: cfPhu,
+      viec_lumen: viecLumen,
     },
   };
 }

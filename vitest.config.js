@@ -25,11 +25,17 @@ export default defineConfig({
             name: 'gio-le',
             modules: true,
             compatibilityDate: '2025-09-01',
-            durableObjects: { ONLINE: 'Online' },
+            durableObjects: { ONLINE: 'Online', INBOX: 'Inbox' },
             script: `export class Online {
                 async fetch(request) {
                   const sid = new URL(request.url).searchParams.get('sid');
                   return Response.json({ ok: true, n: sid ? 99 : 0, total: 150 });
+                }
+              }
+              export class Inbox {
+                async fetch() {
+                  const rows = [['them', 0], ['them', 0], ['sua', 0], ['sua', 1], ['loi', 0], ['gopy', 0]];
+                  return Response.json({ ok: true, rows: rows.map(([kind, done]) => ({ kind, done, ct: 'rieng-tu' })) });
                 }
               }
               export default { fetch() { return new Response('ok'); } };`,
