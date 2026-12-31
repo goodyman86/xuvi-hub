@@ -547,11 +547,14 @@ describe('API XuVi Hub', () => {
       headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
     });
     const { du_an: duAn } = await res.json();
-    expect(duAn.find((d) => d.id === 'signvn').dang_xem).toBe(4);
-    expect(duAn.find((d) => d.id === 'lumenvn').dang_xem).toBe(0);
-    expect(duAn.find((d) => d.id === 'numi').dang_xem).toBeNull();
+    expect(duAn.find((d) => d.id === 'signvn')).toMatchObject({ dang_xem: 4, phien_o_lai: 29 });
+    expect(duAn.find((d) => d.id === 'lumenvn')).toMatchObject({ dang_xem: 0, phien_o_lai: 150 });
+    expect(duAn.find((d) => d.id === 'numi')).toMatchObject({ dang_xem: null, phien_o_lai: null });
 
-    expect(await layDangXem({})).toEqual({ signvn: null, lumenvn: null });
+    expect(await layDangXem({})).toEqual({
+      signvn: { dang_xem: null, phien_o_lai: null },
+      lumenvn: { dang_xem: null, phien_o_lai: null },
+    });
   });
 
   it('cache GET /api/tong-hop, force=1 lấy số mới, đổi trạng thái góp ý thì xóa cache', async () => {

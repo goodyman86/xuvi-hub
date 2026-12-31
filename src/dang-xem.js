@@ -1,5 +1,5 @@
 /**
- * Số người đang xem của SignVN và Lumen VN, đọc thẳng từ bộ đếm (Durable Object) của từng app.
+ * Số người đang xem và tổng phiên ở lại từ 2 phút của SignVN và Lumen VN, đọc thẳng từ bộ đếm (Durable Object) của từng app.
  * Chỉ đọc, không cộng thêm lượt nào. Numi lấy riêng từ trang Hộp thư (don-numi.js).
  */
 const HAN_CHO_MS = 3000;
@@ -8,32 +8,36 @@ const HAN_CHO_MS = 3000;
 const CACH_DOC = {
   signvn: async (env) => {
     const boDem = env.DEM_SIGNVN;
-    return (await boDem.get(boDem.idFromName('signvn')).stats()).now;
+    const { now, total } = await boDem.get(boDem.idFromName('signvn')).stats();
+    return { dang_xem: now, phien_o_lai: total };
   },
   lumenvn: async (env) => {
     const boDem = env.DEM_LUMEN;
     // Không gửi mã phiên (sid) nên bộ đếm chỉ trả số, không tính hub là một người xem
     const phanHoi = await boDem.get(boDem.idFromName('all')).fetch('https://do/');
-    return (await phanHoi.json()).n;
+    const { n, total } = await phanHoi.json();
+    return { dang_xem: n, phien_o_lai: total };
   },
 };
 
+const soHopLe = (so) => (Number.isInteger(so) && so >= 0 ? so : null);
+
 /**
  * @param {Record<string, any>} env
- * @returns {Promise<Record<string, number | null>>} null khi chưa đọc được, để thẻ ẩn số thay vì hiện sai
+ * @returns {Promise<Record<string, { dang_xem: number | null, phien_o_lai: number | null }>>} null khi chưa đọc được, để thẻ ẩn số thay vì hiện sai
  */
 export async function layDangXem(env) {
   const cacDong = await Promise.all(
     Object.entries(CACH_DOC).map(async ([id, doc]) => {
       let henGio;
       try {
-        const so = await Promise.race([
+        const kq = await Promise.race([
           doc(env),
           new Promise((_, tuChoi) => {
             henGio = setTimeout(() => tuChoi(new Error('Quá hạn chờ')), HAN_CHO_MS);
           }),
         ]);
-        return [id, Number.isInteger(so) && so >= 0 ? so : null];
+        return [id, { dang_xem: soHopLe(kq.dang_xem), phien_o_lai: soHopLe(kq.phien_o_lai) }];
       } catch (loi) {
         console.error(
           JSON.stringify({
@@ -42,7 +46,7 @@ export async function layDangXem(env) {
             error: loi instanceof Error ? loi.message : String(loi),
           })
         );
-        return [id, null];
+        return [id, { dang_xem: null, phien_o_lai: null }];
       } finally {
         clearTimeout(henGio);
       }

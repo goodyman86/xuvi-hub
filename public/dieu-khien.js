@@ -896,7 +896,7 @@ function veLuoiDuAn() {
 
     dauThe.append(tenWrap, nhanMoi);
 
-    // Chỉ số lượt xem hôm nay / tổng
+    // Số lần mở trang hôm nay
     const chiSo = document.createElement('div');
     chiSo.className = 'chi-so-du-an';
 
@@ -907,7 +907,7 @@ function veLuoiDuAn() {
     soHomNay.textContent = dinhDangSo.format(duAn.luot_xem_hom_nay || 0);
 
     const chuHomNay = document.createElement('span');
-    chuHomNay.textContent = 'lượt xem hôm nay';
+    chuHomNay.textContent = 'lượt mở trang hôm nay';
     homNayWrap.append(soHomNay, chuHomNay);
 
     chiSo.append(homNayWrap);
@@ -918,7 +918,7 @@ function veLuoiDuAn() {
 
     const bieuDo = document.createElement('div');
     bieuDo.className = 'bieu-do-7-ngay';
-    bieuDo.setAttribute('aria-label', `Lượt xem 7 ngày gần nhất của ${duAn.ten}`);
+    bieuDo.setAttribute('aria-label', `Lượt mở trang 7 ngày gần nhất của ${duAn.ten}`);
 
     const ds7Ngay = duAn.bieu_do_7_ngay || [];
     const caoNhat = Math.max(1, ...ds7Ngay.map((d) => d.so_luot || 0));
@@ -926,7 +926,7 @@ function veLuoiDuAn() {
     for (const diem of ds7Ngay) {
       const cot = document.createElement('div');
       cot.className = 'cot-ngay';
-      cot.title = `${dinhDangNgayNgan(diem.ngay)}: ${dinhDangSo.format(diem.so_luot)} lượt xem`;
+      cot.title = `${dinhDangNgayNgan(diem.ngay)}: ${dinhDangSo.format(diem.so_luot)} lượt mở trang`;
 
       const thanh = document.createElement('div');
       thanh.className = `thanh-cot${diem.so_luot === 0 ? ' rong' : ''}`;
@@ -954,8 +954,7 @@ function veLuoiDuAn() {
 
     khungBieuDo.append(bieuDo, trucNgay);
 
-    // Đơn + số phiên ở lại từ 2 phút, riêng cho thẻ Numi
-    const truyCap = duAn.id === 'numi' ? trangThai.duLieu.thong_ke_numi?.nguoi_truy_cap : null;
+    // Đơn (riêng Numi) + tổng phiên ở lại từ 2 phút
     const tomTatNumi = document.createElement('div');
     tomTatNumi.className = 'tom-tat-numi';
 
@@ -974,12 +973,12 @@ function veLuoiDuAn() {
       tomTatNumi.append(pillDon);
     }
 
-    if (truyCap) {
+    if (Number.isInteger(duAn.phien_o_lai)) {
       const dongGheTham = document.createElement('div');
       dongGheTham.className = 'dong-ghe-tham';
-      dongGheTham.title = 'Chỉ tính khi khách ở lại web đủ 2 phút';
+      dongGheTham.title = 'Tổng cộng từ trước đến nay, chỉ tính khi khách ở lại web đủ 2 phút';
       const soGheTham = document.createElement('strong');
-      soGheTham.textContent = dinhDangSo.format(truyCap.tong_ghe_tham || 0);
+      soGheTham.textContent = dinhDangSo.format(duAn.phien_o_lai);
       const dongHo = document.createElement('span');
       dongHo.className = 'icon-dong-ho';
       dongHo.setAttribute('aria-hidden', 'true');
