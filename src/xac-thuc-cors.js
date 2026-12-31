@@ -29,12 +29,28 @@ export function phanHoiJson(duLieu, status = 200, extraHeaders = {}) {
 
 /**
  * Phản hồi preflight CORS cho yêu cầu OPTIONS.
+ * @param {Record<string, string>} [extraHeaders]
  */
-export function phanHoiOptions() {
+export function phanHoiOptions(extraHeaders = {}) {
   return new Response(null, {
     status: 204,
-    headers: CORS_HEADERS,
+    headers: { ...CORS_HEADERS, ...extraHeaders },
   });
+}
+
+/**
+ * Header CORS chỉ mở cho các origin trong danh sách, thay cho CORS mở "*" của API chung.
+ * @param {Request} request
+ * @param {string[]} dsOrigin
+ */
+export function taoCorsTheoOrigin(request, dsOrigin) {
+  const origin = request.headers.get('Origin');
+  return {
+    'Access-Control-Allow-Origin': dsOrigin.includes(origin) ? origin : dsOrigin[0],
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    Vary: 'Origin',
+  };
 }
 
 /**

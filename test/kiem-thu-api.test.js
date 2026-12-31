@@ -1,6 +1,6 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { capNhatVaSoSanhXemDuNumi } from '../src/co-so-du-lieu.js';
+import { capNhatVaSoSanhXemDuNumi, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import {
   layThongKeChiaSeNumi,
   phanTichDonTuHtmlNumi,
@@ -446,5 +446,87 @@ describe('API XuVi Hub', () => {
     expect(kqLoi.ok).toBe(false);
     expect(kqLoi.loc).toBe('hom_nay');
     expect(kqLoi.loi).toBe('Numi đang bảo trì.');
+  });
+
+  const guiSuKien = (body, origin = 'https://numi.goodyman86-a14.workers.dev') =>
+    exports.default.fetch('http://example.com/api/track-share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(origin ? { Origin: origin } : {}) },
+      body: JSON.stringify(body),
+    });
+
+  it('POST /api/track-share chỉ mở CORS cho domain của 3 app và từ chối dữ liệu lạ', async () => {
+    for (const app of ['numi', 'signvn', 'gio-le']) {
+      const origin = `https://${app}.goodyman86-a14.workers.dev`;
+      const res = await exports.default.fetch('http://example.com/api/track-share', {
+        method: 'OPTIONS',
+        headers: { Origin: origin },
+      });
+      expect(res.status).toBe(204);
+      expect(res.headers.get('Access-Control-Allow-Origin')).toBe(origin);
+      expect(res.headers.get('Access-Control-Allow-Headers')).toContain('Content-Type');
+    }
+
+    const hopLe = { du_an: 'numi', loai_su_kien: 'share_click', nguon: 'link' };
+    const resLa = await guiSuKien(hopLe, 'https://trang-la.example');
+    expect(resLa.status).toBe(403);
+    expect(resLa.headers.get('Access-Control-Allow-Origin')).not.toBe('https://trang-la.example');
+
+    expect((await guiSuKien({ ...hopLe, du_an: 'khong-co' })).status).toBe(400);
+    expect((await guiSuKien({ ...hopLe, loai_su_kien: 'xem' })).status).toBe(400);
+    expect((await exports.default.fetch('http://example.com/api/track-share')).status).toBe(405);
+  });
+
+  it('đếm chia sẻ, mở, cài app theo dự án, nguồn, hôm nay (giờ VN) và gộp cả hub', async () => {
+    const truoc = await layThongKeChiaSe(env.DB); // tự tạo bảng khi chưa chạy migration
+    expect(truoc.tat_ca.tong).toEqual({ share_click: 0, share_open: 0, app_install: 0 });
+
+    for (const suKien of [
+      { du_an: 'numi', loai_su_kien: 'share_click', nguon: 'link' },
+      { du_an: 'numi', loai_su_kien: 'share_click', nguon: 'qr' },
+      { du_an: 'numi', loai_su_kien: 'share_open', nguon: 'share' },
+      { du_an: 'numi', loai_su_kien: 'app_install', nguon: 'link' },
+      { du_an: 'lumen', loai_su_kien: 'share_open', nguon: 'qr' },
+      { du_an: 'lumenvn', loai_su_kien: 'share_open' },
+    ]) {
+      const res = await guiSuKien(suKien);
+      expect(res.status).toBe(201);
+    }
+
+    const { results } = await env.DB.prepare(
+      'SELECT du_an, loai_su_kien, nguon FROM su_kien_chia_se ORDER BY id'
+    ).all();
+    expect(results[2].nguon).toBe('link'); // ?ref=share tính là link
+    expect(results[3].nguon).toBeNull(); // cài app không gắn nguồn
+    expect(results[5]).toEqual({ du_an: 'lumen', loai_su_kien: 'share_open', nguon: null });
+
+    const res = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    const tongHop = await res.json();
+    const numi = tongHop.du_an.find((d) => d.id === 'numi').chia_se;
+    const lumen = tongHop.du_an.find((d) => d.id === 'lumenvn').chia_se;
+    expect(numi.tong).toEqual({ share_click: 2, share_open: 1, app_install: 1 });
+    expect(numi.link).toEqual({ share_click: 1, share_open: 1, app_install: 0 });
+    expect(numi.qr).toEqual({ share_click: 1, share_open: 0, app_install: 0 });
+    expect(lumen.tong.share_open).toBe(2);
+    expect(tongHop.tong_quan.chia_se.hom_nay).toEqual({
+      share_click: 2,
+      share_open: 3,
+      app_install: 1,
+    });
+
+    // Nửa đêm giờ VN là 17:00 UTC hôm trước
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM su_kien_chia_se'),
+      env.DB.prepare(
+        `INSERT INTO su_kien_chia_se (created_at, du_an, loai_su_kien) VALUES
+         ('2026-12-30 16:59:59', 'signvn', 'share_click'),
+         ('2026-12-30 17:00:00', 'signvn', 'share_click')`
+      ),
+    ]);
+    const tk = await layThongKeChiaSe(env.DB, new Date('2026-12-31T03:00:00Z'));
+    expect(tk.theo_du_an.signvn.tong.share_click).toBe(2);
+    expect(tk.theo_du_an.signvn.hom_nay.share_click).toBe(1);
   });
 });
