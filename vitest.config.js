@@ -16,9 +16,13 @@ export default defineConfig({
             name: 'signvn',
             modules: true,
             compatibilityDate: '2026-11-01',
-            durableObjects: { NGUOI_XEM: 'NguoiXem' },
+            durableObjects: { NGUOI_XEM: 'NguoiXem', HOP_THU: 'HopThu' },
             script: `import { DurableObject } from 'cloudflare:workers';
               export class NguoiXem extends DurableObject { stats() { return { now: 4, today: 9, total: 29 }; } }
+              export class HopThu extends DurableObject {
+                list() { return this.thu || []; }
+                datThu(thu) { this.thu = thu; }
+              }
               export default { fetch() { return new Response('ok'); } };`,
           },
           {

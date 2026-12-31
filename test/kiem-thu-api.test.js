@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
 import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
+import { buGopYSignVN } from '../src/gop-y-signvn.js';
 import { datTenNguon, gopTheoTen, layMocBatDau, layNguonKhach } from '../src/nguon-khach.js';
 import { layViecLumen } from '../src/viec-lumen.js';
 import {
@@ -557,6 +558,37 @@ describe('API XuVi Hub', () => {
       signvn: { dang_xem: null, phien_o_lai: null },
       lumenvn: { dang_xem: null, phien_o_lai: null },
     });
+  });
+
+  it('bù góp ý SignVN còn thiếu, không trùng bản trình duyệt đã gửi', async () => {
+    const hopThu = env.HOP_THU_SIGNVN.get(env.HOP_THU_SIGNVN.idFromName('signvn'));
+    const thu = (id, luc, t, them = {}) => ({ id, luc, t, ct: '', nguon: 'nguoi', may: '', ma: '', ...them });
+    await hopThu.datThu([
+      thu(5, new Date().toISOString(), 'vừa gửi, chờ trình duyệt'),
+      thu(4, '2026-12-30T01:00:00.000Z', 'thư thử', { nguon: 'may' }),
+      thu(3, '2026-12-29T05:00:00.000Z', 'đã có trên hub', { ma: 'P.102' }),
+      thu(2, '2026-12-27T05:00:00.000Z', 'trùng chữ khác ngày'),
+      thu(1, '2026-12-26T05:00:00.000Z', 'trùng chữ khác ngày', { ct: 'a@b.vn' }),
+    ]);
+    await env.DB.prepare(
+      "INSERT INTO gop_y (project_id, noi_dung, trang_thai, created_at) VALUES ('signvn', '[P.102] đã có trên hub', 'xong', '2026-12-29 05:00:02')"
+    ).run();
+
+    const soLan = await Promise.all([buGopYSignVN(env), buGopYSignVN(env)]);
+    expect(soLan[0] + soLan[1]).toBe(2);
+
+    const res = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    const { gop_y: gopY } = await res.json();
+    expect(gopY.map((g) => [g.noi_dung, g.trang_thai, g.created_at, g.lien_he])).toEqual([
+      ['[P.102] đã có trên hub', 'xong', '2026-12-29 05:00:02', ''],
+      ['trùng chữ khác ngày', 'moi', '2026-12-27 05:00:00', ''],
+      ['trùng chữ khác ngày', 'moi', '2026-12-26 05:00:00', 'a@b.vn'],
+    ]);
+
+    await hopThu.datThu([]);
+    expect(await buGopYSignVN({})).toBeNull();
   });
 
   it('đếm mục chưa xử lý của Lumen VN, bỏ góp ý và mục đã xong, chỉ giữ link an toàn', async () => {

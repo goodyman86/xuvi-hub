@@ -16,6 +16,7 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
+import { buGopYSignVN } from './gop-y-signvn.js';
 import { layNguonKhach } from './nguon-khach.js';
 import { danhDauXongLumen, layViecLumen } from './viec-lumen.js';
 import {
@@ -123,7 +124,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     viecLumen,
     nguonKhach,
   ] = await Promise.all([
-    layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
+    buGopYSignVN(env).then(() => layDuLieuTongHop(env.DB, DANH_SACH_DU_AN)),
     layDuLieuNumi(env),
     layThongKeChiaSeNumi(env, locChiaSe),
     layThongKeCloudflarePhu(env, { boQuaCache }),
