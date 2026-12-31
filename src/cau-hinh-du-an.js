@@ -8,19 +8,22 @@ export const DANH_SACH_DU_AN = [
     id: 'numi',
     ten: 'Numi',
     url: 'https://numi.goodyman86-a14.workers.dev',
-    mau: '#7C5CFA',
+    mau: '#6D28D9',
+    mau_nhat: '#F5F3FF',
   },
   {
     id: 'signvn',
     ten: 'SignVN',
     url: 'https://signvn.goodyman86-a14.workers.dev/',
-    mau: '#E07A22',
+    mau: '#0B57D0',
+    mau_nhat: '#EFF6FF',
   },
   {
     id: 'lumenvn',
     ten: 'Lumen VN',
     url: 'https://gio-le.goodyman86-a14.workers.dev/#/',
-    mau: '#2B6CB0',
+    mau: '#B45309',
+    mau_nhat: '#FEF3C7',
   },
 ];
 
