@@ -655,6 +655,11 @@ input:focus-visible {
   letter-spacing: -0.02em;
 }
 
+/* Giữ ở góc phải cả khi xuống dòng trên điện thoại */
+.tong-luot {
+  margin-left: auto;
+}
+
 .tong-luot strong {
   color: var(--text);
   font-weight: 650;
