@@ -1,6 +1,6 @@
 /**
  * Đối chiếu đơn NCF của Numi với tin báo tiền về từ app ngân hàng (Google Apps Script).
- * Chỉ dùng cho Numi: giao diện chỉ gọi khi đang mở tab Numi.
+ * Chỉ dùng cho Numi: giao diện chỉ gọi ở tab Numi và thẻ Numi trong Tổng quan.
  * Phía Apps Script chỉ trả đoạn mã NCF, thời gian và số tiền (xem mục 6 trong huong-dan.md).
  */
 const HAN_GOI_MS = 15000; // Apps Script khởi động nguội có thể mất vài giây

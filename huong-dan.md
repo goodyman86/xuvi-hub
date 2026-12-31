@@ -157,7 +157,7 @@ function taoLinkChiaSe(nguon = 'link') {
 
 ## 6. Đối chiếu đơn NCF của Numi với ngân hàng (Google Apps Script)
 
-Dưới mỗi đơn NCF của Numi có dòng `Bank` (giờ app ngân hàng báo về Apps Script), `Hub` (giờ tạo đơn) và `Mở`. Chưa nối Apps Script thì hiện `Bank: —`.
+Dưới mỗi đơn NCF của Numi có dòng `Bank` (giờ app ngân hàng báo về Apps Script), `Hub` (giờ tạo đơn) và `Mở`. Đơn lệch tiền hoặc nội dung được tô nền nhạt và cộng vào `Cần xem`. Chưa có tin khớp thì cột Bank ghi `— Chờ đồng bộ`.
 
 1. Trong `core.js` trên Google Drive, dán 1 dòng này vào `doPost`, ngay **trước** dòng `const key = ...getProperty('APP_KEY')`:
 

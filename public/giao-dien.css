@@ -1609,6 +1609,19 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.cho-dong-bo {
+  font-size: 0.72rem;
+  color: var(--chu-mo);
+}
+
+.dong-don-numi[data-lech='tien'] {
+  background-color: color-mix(in srgb, var(--loi) 5%, var(--card));
+}
+
+.dong-don-numi[data-lech='noi-dung'] {
+  background-color: color-mix(in srgb, var(--cam) 6%, var(--card));
+}
+
 .canh-bao-lech {
   grid-column: 1 / -1;
   justify-self: start;
@@ -2395,6 +2408,32 @@ input:focus-visible {
   .doi-chieu-don {
     order: 0;
     flex: none;
+  }
+
+  /* Dòng 1: mã đơn, mã 12 ký tự và số tiền; dài quá thì số tiền tự xuống dòng */
+  .thong-tin-don {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
+  .tieu-de-don-hang {
+    flex-wrap: nowrap;
+    gap: 6px;
+    font-size: 0.84rem;
+    white-space: nowrap;
+  }
+
+  .ma-don-code {
+    padding: 1px 4px;
+    font-size: 0.7rem;
+  }
+
+  .chi-tiet-don-hang {
+    margin: 0;
+    font-size: 0.8rem;
   }
 
   .thao-tac-don-hang {
