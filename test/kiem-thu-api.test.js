@@ -4,6 +4,7 @@ import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.j
 import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
 import {
+  doanCachMo,
   ghepDoiChieu,
   layGiaoDichAppsScript,
   tinhLechPhut,
@@ -760,5 +761,33 @@ describe('API XuVi Hub', () => {
 
     await goi({ id: 7, dau_lech, da_kiem_tra: false });
     expect(await layDonDaKiemTra(env.DB)).toEqual({});
+  });
+
+  it('phân biệt đơn hệ thống tự mở với đơn admin mở tay', () => {
+    const luc = (gio) => Date.parse(`2026-12-30T${gio}+07:00`);
+    const don = (id, so, gio) => ({ id, tieu_de: `NCF 301226 ${so} IQ`, gia: 20000, mo_luc: gio ? luc(`${gio}:00`) : undefined });
+    const gd = (so, gio, so_tien = 20000, muc = 'IQ') => ({ noi_dung: `NCF 301226 ${so} ${muc}`, so_tien, thoi_gian: luc(gio) });
+    const kq = doanCachMo(
+      [
+        don(1, '018', '14:06'), // cùng phút
+        don(2, '019', '14:07'), // tin tới giây 58, mở sang phút sau
+        don(3, '002', '07:54'), // không có tin
+        don(4, '020', '14:30'), // có tin nhưng mở trễ
+        don(5, '021', '14:10'), // thiếu tiền nên hệ thống không tự mở
+        don(6, '022', '14:10'), // sai nội dung
+        don(7, '023', null), // chưa mở
+        don(8, '001', '00:10'), // trước giao dịch đầu tiên trong Sheet
+      ],
+      [
+        gd('900', '01:00:00'),
+        gd('018', '14:06:42'),
+        gd('019', '14:06:58'),
+        gd('020', '14:08:00'),
+        gd('021', '14:10:01', 15000),
+        gd('022', '14:10:01', 20000, 'EQ'),
+      ]
+    );
+    expect(kq).toEqual({ 1: 'auto', 2: 'auto', 3: 'manual', 4: 'manual', 5: 'manual', 6: 'manual' });
+    expect(doanCachMo([don(1, '018', '14:06')], [])).toEqual({});
   });
 });

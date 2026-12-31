@@ -43,13 +43,7 @@ export function tinhLechPhut(hubMs, bankMs) {
   return Math.abs(lech) >= NGUONG_LECH_PHUT || ngayVn(hubMs) !== ngayVn(bankMs) ? lech : null;
 }
 
-/**
- * Ghép từng đơn với giao dịch ngân hàng. Đơn không có giao dịch thì không có trong kết quả.
- * @param {Array<{ id: number, tieu_de: string, gia: number, tao_luc?: number, mo_luc?: number }>} dsDon
- * @param {Array<{ noi_dung: string, thoi_gian: number, so_tien: number }>} dsGiaoDich
- * @param {Record<string, string>} [daKiemTra] dấu lệch của các đơn chủ web đã kiểm tra
- */
-export function ghepDoiChieu(dsDon, dsGiaoDich, daKiemTra = {}) {
+function nhomTheoSoDon(dsGiaoDich) {
   const theoSoDon = new Map();
   for (const gd of dsGiaoDich) {
     const soDon = docSoDon(gd.noi_dung);
@@ -57,22 +51,55 @@ export function ghepDoiChieu(dsDon, dsGiaoDich, daKiemTra = {}) {
     if (!theoSoDon.has(soDon)) theoSoDon.set(soDon, []);
     theoSoDon.get(soDon).push(gd);
   }
+  return theoSoDon;
+}
 
+/** Ngân hàng có thể dán mã giao dịch liền sau, nên chỉ so phần đầu. */
+function dungNoiDung(don, gd) {
+  return chuanHoaMaNcf(gd.noi_dung).startsWith(chuanHoaMaNcf(don.tieu_de));
+}
+
+/**
+ * Đoán đơn do hệ thống mở ('auto') hay admin bấm mở ('manual'). Numi không lưu ai mở, nhưng nhật ký
+ * thật cho thấy đơn tự mở 2 đến 6 giây sau tin ngân hàng, nên giờ mở phải cùng phút hoặc phút kế tiếp.
+ * Đơn mở trước giao dịch đầu tiên có trong Sheet thì không đủ căn cứ, không trả về.
+ * @returns {Record<string, 'auto' | 'manual'>}
+ */
+export function doanCachMo(dsDon, dsGiaoDich) {
+  const theoSoDon = nhomTheoSoDon(dsGiaoDich);
+  const dauTien = Math.min(...dsGiaoDich.map((gd) => gd.thoi_gian));
+  const ketQua = {};
+  for (const don of dsDon) {
+    if (!Number.isFinite(don.mo_luc) || don.mo_luc + PHUT_MS <= dauTien) continue;
+    const tuMo = (theoSoDon.get(docSoDon(don.tieu_de)) || []).some((gd) => {
+      const cach = Math.floor(don.mo_luc / PHUT_MS) - Math.floor(gd.thoi_gian / PHUT_MS);
+      return (cach === 0 || cach === 1) && gd.so_tien >= don.gia && dungNoiDung(don, gd);
+    });
+    ketQua[don.id] = tuMo ? 'auto' : 'manual';
+  }
+  return ketQua;
+}
+
+/**
+ * Ghép từng đơn với giao dịch ngân hàng. Đơn không có giao dịch thì không có trong kết quả.
+ * @param {Array<{ id: number, tieu_de: string, gia: number, tao_luc?: number, mo_luc?: number }>} dsDon
+ * @param {Array<{ noi_dung: string, thoi_gian: number, so_tien: number }>} dsGiaoDich
+ * @param {Record<string, string>} [daKiemTra] dấu lệch của các đơn chủ web đã kiểm tra
+ */
+export function ghepDoiChieu(dsDon, dsGiaoDich, daKiemTra = {}) {
+  const theoSoDon = nhomTheoSoDon(dsGiaoDich);
   const ketQua = {};
   for (const don of dsDon) {
     const ungVien = theoSoDon.get(docSoDon(don.tieu_de));
     if (!ungVien) continue;
 
-    const maDon = chuanHoaMaNcf(don.tieu_de);
-    // Ngân hàng có thể dán mã giao dịch liền sau, nên chỉ so phần đầu
-    const dungNoiDung = (gd) => chuanHoaMaNcf(gd.noi_dung).startsWith(maDon);
-    const diem = (gd) => (dungNoiDung(gd) ? 2 : 0) + (gd.so_tien === don.gia ? 1 : 0);
+    const diem = (gd) => (dungNoiDung(don, gd) ? 2 : 0) + (gd.so_tien === don.gia ? 1 : 0);
     const chon = [...ungVien].sort(
       (a, b) => diem(b) - diem(a) || a.thoi_gian - b.thoi_gian
     )[0];
 
     const lechTien = chon.so_tien !== don.gia;
-    const lechNoiDung = !dungNoiDung(chon);
+    const lechNoiDung = !dungNoiDung(don, chon);
     // Lệch kiểu khác thì dấu khác, nên lần kiểm tra cũ không che lệch mới
     const dauLech =
       lechTien || lechNoiDung ? `${chon.so_tien}/${don.gia}/${chuanHoaMaNcf(chon.noi_dung)}` : '';
