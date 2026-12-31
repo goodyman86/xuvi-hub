@@ -1,7 +1,7 @@
 {
   "name": "XuVi Hub",
   "short_name": "XuVi Hub",
-  "description": "Trung tâm điều khiển cá nhân theo dõi Numi, SignVN và Lumen VN",
+  "description": "Trung tâm điều khiển cá nhân theo dõi Numi, SignVN, Lumen VN và EngForKid",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

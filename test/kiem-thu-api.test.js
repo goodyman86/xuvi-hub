@@ -151,8 +151,9 @@ describe('API XuVi Hub', () => {
     expect(tongHop.tong_quan.hom_nay).toBe(1);
     expect(tongHop.tong_quan.bay_ngay_qua).toBe(1);
     expect(tongHop.tong_quan.gop_y_cho_xem).toBe(1);
-    expect(tongHop.tong_quan.du_an_dang_chay).toBe(3);
+    expect(tongHop.tong_quan.du_an_dang_chay).toBe(4); // 3 app và EngForKid
     expect(tongHop.du_an).toHaveLength(3);
+    expect(tongHop.engforkid).toMatchObject({ tong_hoc_vien: 17, url: 'https://engforkid.com' });
     expect(tongHop.du_an[0].bieu_do_7_ngay).toHaveLength(7);
 
     // Đổi trạng thái không có mật khẩu -> 401

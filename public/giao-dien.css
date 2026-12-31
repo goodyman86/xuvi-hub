@@ -152,7 +152,7 @@ html {
   display: block;
 }
 
-/* Thanh pill chuyển dự án (Tổng quan | Numi | SignVN | Lumen VN) */
+/* Thanh pill chuyển dự án, mỗi nút là 1 icon */
 .thanh-workspace {
   display: flex;
   align-items: center;
@@ -163,32 +163,47 @@ html {
   padding: 4px;
   border-radius: 999px;
   background-color: var(--nen-pill);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.thanh-workspace::-webkit-scrollbar {
-  display: none;
 }
 
 .nut-workspace {
   display: inline-flex;
+  flex: 1 1 0;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 6px 16px;
+  gap: 3px;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 4px 0;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--text);
-  font-size: 0.87rem;
-  font-weight: 500;
-  white-space: nowrap;
-  flex: 1 0 auto;
+  color: light-dark(
+    var(--mau-du-an, #1e293b),
+    color-mix(in srgb, var(--mau-du-an, #ecebe6) 50%, #ffffff)
+  );
+  font-size: 0.82rem;
+  font-weight: 600;
   transition:
     background-color 140ms ease,
     color 140ms ease;
+}
+
+.nut-workspace svg {
+  width: 21px;
+  height: 21px;
+}
+
+.nut-workspace .logo-tab {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.nut-workspace .cham-nho {
+  width: 6px;
+  height: 6px;
+  background-color: var(--mau-du-an);
 }
 
 .nut-workspace:hover {
@@ -2383,9 +2398,7 @@ input:focus-visible {
   }
 
   .nut-workspace {
-    padding: 6px 10px;
-    gap: 6px;
-    font-size: 0.82rem;
+    min-width: 0;
   }
 
   .thanh-workspace {
@@ -2863,4 +2876,250 @@ input:focus-visible {
     right: 14px;
     bottom: calc(74px + env(safe-area-inset-bottom));
   }
+}
+
+/* =========================================================
+   ENGFORKID
+   ========================================================= */
+.luoi-efk-gon {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.o-efk-gon,
+.chu-efk {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.phu-efk {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+@media (min-width: 768px) {
+  /* Tổng quan: thẻ EngForKid chiếm trọn hàng dưới, giữ nguyên bề rộng 3 thẻ trên */
+  .the-engforkid {
+    grid-column: 1 / -1;
+  }
+
+  .luoi-efk-gon {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.khoi-engforkid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.canh-bao-efk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--cam) 40%, var(--border));
+  border-radius: var(--bo-goc);
+  background-color: color-mix(in srgb, var(--cam) 8%, var(--card));
+}
+
+.canh-bao-efk p {
+  margin: 0;
+  color: var(--cam);
+  font-weight: 600;
+}
+
+.luoi-efk {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.o-efk,
+.the-efk {
+  border: 1px solid var(--border);
+  border-radius: var(--bo-goc);
+  background-color: var(--card);
+  box-shadow: var(--bong);
+}
+
+.o-efk {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+.o-efk .nhan-so {
+  text-align: left;
+}
+
+.icon-efk {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--mau-icon);
+  background-color: color-mix(in srgb, var(--mau-icon) 12%, var(--card));
+}
+
+.icon-efk svg,
+.nut-mat svg {
+  width: 19px;
+  height: 19px;
+}
+
+.mau-la {
+  --mau-icon: light-dark(#15803d, #86efac);
+}
+
+.mau-do {
+  --mau-icon: light-dark(#b42318, #fca5a5);
+}
+
+.mau-ngoc {
+  --mau-icon: light-dark(#0f766e, #5eead4);
+}
+
+.mau-tim {
+  --mau-icon: light-dark(#6d28d9, #c4b5fd);
+}
+
+.nut-mat {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+
+.luoi-tron {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.the-efk {
+  border-top: 3px solid #15803d;
+}
+
+.the-efk h3 {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 11px 11px 0 0;
+  border-bottom: 1px solid var(--border);
+  background-color: light-dark(#f0fdf4, color-mix(in srgb, #15803d 20%, var(--card)));
+  font-size: 0.95rem;
+}
+
+.than-tron {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+}
+
+.vong-tron {
+  position: relative;
+  flex-shrink: 0;
+  width: 112px;
+  height: 112px;
+}
+
+.tam-tron {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.2;
+}
+
+.tam-tron strong {
+  font-size: 1.3rem;
+}
+
+.tam-tron span {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.chu-thich-tron {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.chu-thich-tron li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 0;
+}
+
+.ten-muc-tron {
+  flex: 1;
+}
+
+@media (min-width: 768px) {
+  .luoi-efk {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .luoi-tron {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .luoi-tron .than-tron {
+    flex-direction: column;
+  }
+
+  .chu-thich-tron {
+    align-self: stretch;
+  }
+}
+
+.o-efk,
+.the-efk {
+  min-width: 0;
+}
+
+.chu-efk .gia-tri-so {
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 400px) {
+  .o-efk {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .icon-efk {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.chu-efk .nhan-so,
+.o-efk-gon .nhan-so {
+  white-space: normal;
+  text-align: left;
 }

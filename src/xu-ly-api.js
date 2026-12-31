@@ -16,6 +16,7 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
+import { layDuLieuEngForKid } from './engforkid.js';
 import { buGopYSignVN } from './gop-y-signvn.js';
 import { layNguonKhach } from './nguon-khach.js';
 import { danhDauXongLumen, layViecLumen } from './viec-lumen.js';
@@ -123,6 +124,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     dangXem,
     viecLumen,
     nguonKhach,
+    engforkid,
   ] = await Promise.all([
     buGopYSignVN(env).then(async (hopThuSignVN) => ({
       ...(await layDuLieuTongHop(env.DB, DANH_SACH_DU_AN)),
@@ -135,6 +137,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     layDangXem(env),
     layViecLumen(env),
     layNguonKhach(env, { boQuaCache }),
+    layDuLieuEngForKid(),
   ]);
 
   let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -162,7 +165,12 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     duLieu: {
       ...tongHop,
       cap_nhat_luc: new Date().toISOString(),
-      tong_quan: { ...tongHop.tong_quan, chia_se: lanToa?.tat_ca ?? null },
+      tong_quan: {
+        ...tongHop.tong_quan,
+        du_an_dang_chay: tongHop.du_an.length + 1, // thêm EngForKid
+        chia_se: lanToa?.tat_ca ?? null,
+      },
+      engforkid,
       du_an: tongHop.du_an.map((duAn) => ({
         ...duAn,
         chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
