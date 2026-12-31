@@ -1,9 +1,10 @@
 /**
  * Kéo số liệu Cloudflare Web Analytics (Visits / Page views) cho SignVN và Lumen VN
- * qua GraphQL API (lọc theo requestHost), có cache 5 phút trong bộ nhớ Worker.
+ * qua GraphQL API (lọc theo requestHost), có cache ngắn trong bộ nhớ Worker.
  */
+import { TTL_CACHE_GIAY } from './bo-nho-dem.js';
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_TTL_MS = TTL_CACHE_GIAY * 1000;
 const boNhoCache = new Map();
 
 function catIsoKhongMs(ms) {
@@ -103,14 +104,14 @@ async function goiGraphQLMotMoc(env, host, since, until) {
 /**
  * Lấy số liệu 3 mốc (Hôm nay, 7 ngày qua, 30 ngày qua) cho 1 host.
  */
-async function layThongKeMotSite(env, host) {
+async function layThongKeMotSite(env, host, boQuaCache) {
   if (!host) {
     return { da_cau_hinh: false };
   }
 
   const bayGio = Date.now();
   const banCache = boNhoCache.get(host);
-  if (banCache && bayGio - banCache.luc < CACHE_TTL_MS) {
+  if (!boQuaCache && banCache && bayGio - banCache.luc < CACHE_TTL_MS) {
     return banCache.duLieu;
   }
 
@@ -135,8 +136,10 @@ async function layThongKeMotSite(env, host) {
 
 /**
  * Lấy số liệu Cloudflare Web Analytics cho SignVN và Lumen VN.
+ * @param {Record<string, any>} env
+ * @param {{ boQuaCache?: boolean }} [tuyChon]
  */
-export async function layThongKeCloudflarePhu(env) {
+export async function layThongKeCloudflarePhu(env, { boQuaCache = false } = {}) {
   if (!env.CF_ACCOUNT_ID || !env.CF_ANALYTICS_TOKEN) {
     return {
       ok: false,
@@ -148,8 +151,8 @@ export async function layThongKeCloudflarePhu(env) {
 
   try {
     const [signvn, lumen] = await Promise.all([
-      layThongKeMotSite(env, 'signvn.goodyman86-a14.workers.dev'),
-      layThongKeMotSite(env, 'gio-le.goodyman86-a14.workers.dev'),
+      layThongKeMotSite(env, 'signvn.goodyman86-a14.workers.dev', boQuaCache),
+      layThongKeMotSite(env, 'gio-le.goodyman86-a14.workers.dev', boQuaCache),
     ]);
 
     return { ok: true, signvn, lumen };

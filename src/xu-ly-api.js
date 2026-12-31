@@ -7,6 +7,14 @@ import {
   timDuAnTheoId,
   timDuAnTheoMaChiaSe,
 } from './cau-hinh-du-an.js';
+import {
+  TTL_CACHE_GIAY,
+  TTL_CACHE_LOI_GIAY,
+  docCache,
+  ghiCache,
+  layTheHeCache,
+  xoaCache,
+} from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
 import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
@@ -19,6 +27,8 @@ import {
   themGopY,
 } from './co-so-du-lieu.js';
 import {
+  LOC_CHIA_SE_HOP_LE,
+  chuanHoaLocChiaSe,
   layDuLieuNumi,
   layThongKeChiaSeNumi,
   taoUrlXemDayDuNumi,
@@ -68,6 +78,74 @@ function chuanHoaNguon(loaiSuKien, nguon) {
   if (loaiSuKien === 'app_install') return null;
   if (nguon === 'qr') return 'qr';
   return nguon === 'link' || nguon === 'share' ? 'link' : null;
+}
+
+/**
+ * Trình duyệt luôn nhận no-store, chỉ Worker giữ cache. X-Hub-Cache cho biết số liệu lấy từ đâu.
+ * @param {string} noiDung JSON đã tạo sẵn
+ * @param {string} nguonCache
+ */
+function phanHoiTongHop(noiDung, nguonCache) {
+  return new Response(noiDung, {
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Hub-Cache': nguonCache,
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+/**
+ * Gom số liệu từ D1, Numi, Cloudflare Web Analytics và bộ đếm người đang xem.
+ * @param {Record<string, any>} env
+ * @param {string} locChiaSe
+ * @param {boolean} boQuaCache
+ */
+async function taoTongHop(env, locChiaSe, boQuaCache) {
+  const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa, dangXem] = await Promise.all([
+    layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
+    layDuLieuNumi(env),
+    layThongKeChiaSeNumi(env, locChiaSe),
+    layThongKeCloudflarePhu(env, { boQuaCache }),
+    layThongKeChiaSe(env.DB),
+    layDangXem(env),
+  ]);
+
+  let thongKeNumi = duLieuNumi.thong_ke_numi || null;
+  if (thongKeNumi?.xem_du) {
+    thongKeNumi = {
+      ...thongKeNumi,
+      xem_du: await capNhatVaSoSanhXemDuNumi(env.DB, thongKeNumi.xem_du, tongHop.hom_nay),
+    };
+  }
+
+  // Nguồn chưa cấu hình không tính là lỗi: thử lại sớm cũng không có thêm số
+  const coNguonLoi =
+    Boolean(duLieuNumi.don_numi?.da_cau_hinh && duLieuNumi.don_numi.loi) ||
+    Boolean(chiaSeNumi.da_cau_hinh && !chiaSeNumi.ok) ||
+    Boolean(env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN && !cfPhu.ok);
+
+  return {
+    coNguonLoi,
+    duLieu: {
+      ...tongHop,
+      cap_nhat_luc: new Date().toISOString(),
+      tong_quan: { ...tongHop.tong_quan, chia_se: lanToa?.tat_ca ?? null },
+      du_an: tongHop.du_an.map((duAn) => ({
+        ...duAn,
+        chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
+        dang_xem:
+          dangXem[duAn.id] ??
+          (duAn.id === 'numi' ? (thongKeNumi?.nguoi_truy_cap?.dang_xem ?? null) : null),
+      })),
+      don_numi: duLieuNumi.don_numi,
+      gop_y_numi: duLieuNumi.gop_y_numi,
+      thong_ke_numi: thongKeNumi,
+      chia_se_numi: chiaSeNumi,
+      cf_analytics_phu: cfPhu,
+    },
+  };
 }
 
 export default {
@@ -272,6 +350,8 @@ export default {
         const id = Number.parseInt(String(body?.id ?? ''), 10);
 
         const ketQua = await thucHienThaoTacNumi(env, { hanhDong, id });
+        // Xóa cả khi báo lỗi, vì Numi có thể đã ghi xong rồi mới lỗi ở bước đọc lại
+        await xoaCache(url.origin, LOC_CHIA_SE_HOP_LE);
         if (!ketQua.ok) {
           return phanHoiJson({ ok: false, error: ketQua.error }, ketQua.status || 400);
         }
@@ -314,52 +394,27 @@ export default {
         return phanHoiJson(ketQua, 200);
       }
 
-      // GET /api/tong-hop (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
+      // GET /api/tong-hop?force=1 (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD), force=1 bỏ qua cache
       if (duongDan === '/api/tong-hop' && phuongThuc === 'GET') {
         const loiXacThuc = await kiemTraQuyenAdmin(request, env);
         if (loiXacThuc) return loiXacThuc;
 
-        const locChiaSe = url.searchParams.get('loc_chia_se') || 'tat_ca';
-        const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa, dangXem] = await Promise.all([
-          layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
-          layDuLieuNumi(env),
-          layThongKeChiaSeNumi(env, locChiaSe),
-          layThongKeCloudflarePhu(env),
-          layThongKeChiaSe(env.DB),
-          layDangXem(env),
-        ]);
+        const loc = chuanHoaLocChiaSe(url.searchParams.get('loc_chia_se'));
+        const epLamMoi = url.searchParams.get('force') === '1';
 
-        let thongKeNumi = duLieuNumi.thong_ke_numi || null;
-        if (thongKeNumi?.xem_du) {
-          thongKeNumi = {
-            ...thongKeNumi,
-            xem_du: await capNhatVaSoSanhXemDuNumi(
-              env.DB,
-              thongKeNumi.xem_du,
-              tongHop.hom_nay
-            ),
-          };
+        if (epLamMoi) {
+          await xoaCache(url.origin, LOC_CHIA_SE_HOP_LE);
+        } else {
+          const banLuu = await docCache(url.origin, loc);
+          if (banLuu) return phanHoiTongHop(banLuu.noiDung, `HIT-${banLuu.tang}`);
         }
 
-        return phanHoiJson(
-          {
-            ...tongHop,
-            tong_quan: { ...tongHop.tong_quan, chia_se: lanToa?.tat_ca ?? null },
-            du_an: tongHop.du_an.map((duAn) => ({
-              ...duAn,
-              chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
-              dang_xem:
-                dangXem[duAn.id] ??
-                (duAn.id === 'numi' ? (thongKeNumi?.nguoi_truy_cap?.dang_xem ?? null) : null),
-            })),
-            don_numi: duLieuNumi.don_numi,
-            gop_y_numi: duLieuNumi.gop_y_numi,
-            thong_ke_numi: thongKeNumi,
-            chia_se_numi: chiaSeNumi,
-            cf_analytics_phu: cfPhu,
-          },
-          200
-        );
+        const theHe = layTheHeCache();
+        const { duLieu, coNguonLoi } = await taoTongHop(env, loc, epLamMoi);
+        const noiDung = JSON.stringify(duLieu);
+        const ttl = coNguonLoi ? TTL_CACHE_LOI_GIAY : TTL_CACHE_GIAY;
+        await ghiCache(url.origin, loc, noiDung, ttl, theHe);
+        return phanHoiTongHop(noiDung, epLamMoi ? 'BYPASS' : 'MISS');
       }
 
       // PATCH /api/gop-y/:id (bảo vệ bằng phiên đăng nhập hoặc ADMIN_PASSWORD)
@@ -384,6 +439,7 @@ export default {
           return phanHoiJson({ ok: false, error: 'Không tìm thấy góp ý này.' }, 404);
         }
 
+        await xoaCache(url.origin, LOC_CHIA_SE_HOP_LE);
         return phanHoiJson({ ok: true, gop_y: capNhat }, 200);
       }
 

@@ -144,3 +144,11 @@ function taoLinkChiaSe(nguon = 'link') {
 
 - **SignVN, Lumen VN**: dùng `taoLinkChiaSe('link')` cho ô link và `taoLinkChiaSe('qr')` cho mã QR. Link chia sẻ thiếu `?ref=` thì không đếm được lượt mở.
 - **Numi**: giữ nguyên `?ref=<mã VIP>`, chỉ thêm `&nguon=qr` vào địa chỉ trong mã QR để tách nguồn. Không đổi thành `?ref=share`, vì sẽ mất mã tính VIP 7 ngày.
+
+---
+
+## 6. Tự làm mới số liệu và cache
+
+- **Worker**: `GET /api/tong-hop` được cache 120 giây (30 giây khi Numi hoặc Cloudflare Analytics đang lỗi). `?force=1` bỏ qua cache và ghi bản mới. Đổi trạng thái góp ý hoặc xử lý đơn Numi trên hub sẽ xóa cache.
+- **Giao diện**: tự tải lại mỗi 5 phút và khi quay lại app sau ít nhất 2 phút, chỉ khi đang mở và có mạng. Nút ↻ luôn gọi `?force=1`.
+- Header `X-Hub-Cache` cho biết số liệu lấy từ đâu: `HIT-edge`, `HIT-memory`, `MISS` hoặc `BYPASS`.
