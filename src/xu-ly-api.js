@@ -16,6 +16,7 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
+import { layNguonKhach } from './nguon-khach.js';
 import { layViecLumen } from './viec-lumen.js';
 import {
   doanCachMo,
@@ -112,7 +113,16 @@ function phanHoiTongHop(noiDung, nguonCache) {
  * @param {boolean} boQuaCache
  */
 async function taoTongHop(env, locChiaSe, boQuaCache) {
-  const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa, dangXem, viecLumen] = await Promise.all([
+  const [
+    tongHop,
+    duLieuNumi,
+    chiaSeNumi,
+    cfPhu,
+    lanToa,
+    dangXem,
+    viecLumen,
+    nguonKhach,
+  ] = await Promise.all([
     layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
     layDuLieuNumi(env),
     layThongKeChiaSeNumi(env, locChiaSe),
@@ -120,6 +130,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     layThongKeChiaSe(env.DB),
     layDangXem(env),
     layViecLumen(env),
+    layNguonKhach(env, { boQuaCache }),
   ]);
 
   let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -151,6 +162,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
       du_an: tongHop.du_an.map((duAn) => ({
         ...duAn,
         chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
+        nguon_khach: nguonKhach?.[duAn.id] ?? null,
         dang_xem: truyCap[duAn.id]?.dang_xem ?? null,
         phien_o_lai: truyCap[duAn.id]?.phien_o_lai ?? null,
       })),

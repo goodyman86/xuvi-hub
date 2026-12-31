@@ -896,6 +896,79 @@ input:focus-visible {
   color: var(--text);
 }
 
+/* Khối Khách đến từ đâu ở tab dự án */
+.than-nguon-khach {
+  display: grid;
+  gap: 14px;
+  padding: 12px 14px 14px;
+}
+
+.than-nguon-khach p {
+  margin: 0;
+}
+
+.bang-ti-le {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bang-ti-le caption {
+  padding-bottom: 4px;
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.bang-ti-le th,
+.bang-ti-le td {
+  padding: 5px 0;
+  border: none;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.bang-ti-le th {
+  width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.bang-ti-le .o-thanh {
+  width: auto;
+  padding-left: 10px;
+}
+
+.bang-ti-le td:nth-child(3) {
+  width: 46px;
+}
+
+.bang-ti-le td:nth-child(4) {
+  width: 58px;
+}
+
+.bang-ti-le strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.o-thanh span {
+  display: block;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background-color: light-dark(
+    var(--mau-du-an),
+    color-mix(in srgb, var(--mau-du-an) 72%, #ffffff)
+  );
+}
+
 /* Bảng nhỏ Cloudflare Web Analytics trong thẻ SignVN & Lumen VN */
 .hop-cf-the {
   padding: 10px 12px;

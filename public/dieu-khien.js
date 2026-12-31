@@ -49,6 +49,7 @@ const phanTu = {
   khungDuAn: document.getElementById('khung-du-an'),
   cotPhai: document.getElementById('cot-phai'),
   khoiLanToa: document.getElementById('khoi-lan-toa'),
+  khoiNguonKhach: document.getElementById('khoi-nguon-khach'),
   chamTrang: document.getElementById('cham-trang'),
   thanhWorkspace: document.getElementById('thanh-workspace'),
   noiDungThongKeNumi: document.getElementById('noi-dung-thong-ke-numi'),
@@ -847,6 +848,76 @@ function veKhoiLanToa(maTab) {
   }
 
   phanTu.khoiLanToa.replaceChildren(dau, luoiSo, chiTiet);
+}
+
+/* Bảng thanh ngang: tên, thanh theo tỉ lệ, phần trăm và số visits */
+function taoBangTiLe(tieuDe, { tong, dong }) {
+  const bang = document.createElement('table');
+  bang.className = 'bang-ti-le';
+  const chuThich = document.createElement('caption');
+  chuThich.textContent = tieuDe;
+  const than = document.createElement('tbody');
+  for (const { ten, visits } of dong) {
+    const phanTram = tong > 0 ? (visits / tong) * 100 : 0;
+    const chuPhanTram = phanTram > 0 && phanTram < 1 ? '<1%' : `${Math.round(phanTram)}%`;
+    const hang = document.createElement('tr');
+    hang.title = `${ten}: ${dinhDangSo.format(visits)} visits (${chuPhanTram})`;
+    const oTen = document.createElement('th');
+    oTen.scope = 'row';
+    oTen.textContent = ten;
+    const oThanh = document.createElement('td');
+    oThanh.className = 'o-thanh';
+    const thanh = document.createElement('span');
+    thanh.style.width = `${Math.max(phanTram, 1)}%`;
+    oThanh.append(thanh);
+    const oPhanTram = document.createElement('td');
+    const dam = document.createElement('strong');
+    dam.textContent = chuPhanTram;
+    oPhanTram.append(dam);
+    const oSo = document.createElement('td');
+    oSo.textContent = dinhDangSo.format(visits);
+    hang.append(oTen, oThanh, oPhanTram, oSo);
+    than.append(hang);
+  }
+  bang.append(chuThich, than);
+  return bang;
+}
+
+/* Khối "Khách đến từ đâu" ở cột phải của tab dự án */
+function veKhoiNguonKhach(maTab) {
+  const khoi = phanTu.khoiNguonKhach;
+  const duAn = trangThai.duLieu?.du_an.find((d) => d.id === maTab);
+  const nguonKhach = duAn?.nguon_khach;
+  khoi.classList.toggle('an', !nguonKhach);
+  if (!nguonKhach) return;
+  khoi.style.setProperty('--mau-du-an', duAn.mau);
+
+  const dau = document.createElement('div');
+  dau.className = 'dau-lan-toa';
+  const tieuDe = document.createElement('h2');
+  tieuDe.id = 'tieu-de-nguon-khach';
+  tieuDe.textContent = 'Khách đến từ đâu';
+  const phu = document.createElement('span');
+  phu.className = 'ghi-chu-nho';
+  phu.textContent = '7 ngày qua · Visits';
+  dau.append(tieuDe, phu);
+
+  const than = document.createElement('div');
+  than.className = 'than-nguon-khach';
+  const coSo = nguonKhach.ok && nguonKhach.nguon.tong > 0;
+  if (coSo) {
+    than.append(taoBangTiLe('Nguồn', nguonKhach.nguon));
+    if (nguonKhach.thiet_bi.tong > 0) than.append(taoBangTiLe('Thiết bị', nguonKhach.thiet_bi));
+  }
+  const ghiChu = document.createElement('p');
+  ghiChu.className = 'ghi-chu-nho';
+  ghiChu.textContent = coSo
+    ? '"Mở thẳng" gồm gõ địa chỉ, quét QR, mở từ app và cả lượt không rõ nguồn, như link trong ứng dụng chat.'
+    : nguonKhach.ok
+      ? 'Chưa có lượt ghé nào trong 7 ngày qua.'
+      : `Chưa lấy được số từ Cloudflare: ${nguonKhach.loi}`;
+  than.append(ghiChu);
+  khoi.replaceChildren(dau, than);
 }
 
 function dinhDangTien(soTien) {
@@ -2385,6 +2456,7 @@ function capNhatBoCucTheoTab() {
   });
 
   veKhoiLanToa(maTab);
+  veKhoiNguonKhach(maTab);
   xepKhoiChiTiet(maTab);
   capNhatChamTrang();
 }
