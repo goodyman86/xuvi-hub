@@ -55,6 +55,33 @@ function docGiaVnd(chiTiet) {
   return Number.isFinite(so) ? so : 0;
 }
 
+const MAU_GIO_NUMI = String.raw`(\d{1,2}):(\d{2}),?\s+(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})`;
+
+/**
+ * Tách giờ tạo đơn, giờ mở và phần còn lại từ "49.000đ, 07:10 29/12/2026, đã mở 07:12 29/12/2026, 1/3 thiết bị".
+ * Giờ là mốc ms (Numi ghi giờ Việt Nam), null nếu không có.
+ * @param {string} chiTiet
+ */
+export function tachGioDonNumi(chiTiet) {
+  const chuoi = String(chiTiet || '');
+  const doiMs = (m) => {
+    if (!m) return null;
+    const hai = (v) => v.padStart(2, '0');
+    const nam = m[5].length === 2 ? `20${m[5]}` : m[5];
+    const ms = Date.parse(`${nam}-${hai(m[4])}-${hai(m[3])}T${hai(m[1])}:${m[2]}:00+07:00`);
+    return Number.isFinite(ms) ? ms : null;
+  };
+
+  const mauMo = new RegExp(`,?\\s*đã mở\\s+${MAU_GIO_NUMI}`, 'i');
+  const moLuc = doiMs(chuoi.match(mauMo));
+  const boMo = moLuc === null ? chuoi : chuoi.replace(mauMo, '');
+  const mauTao = new RegExp(`,?\\s*${MAU_GIO_NUMI}`);
+  const taoLuc = doiMs(boMo.match(mauTao));
+  // Không đọc được giờ tạo thì giữ nguyên chi tiết để giao diện hiện như cũ
+  if (taoLuc === null) return { tao_luc: null, mo_luc: null, chi_tiet_gon: chuoi };
+  return { tao_luc: taoLuc, mo_luc: moLuc, chi_tiet_gon: boMo.replace(mauTao, '').trim() };
+}
+
 function tachCacHangDon(htmlPhan, nhom) {
   const danhSach = [];
   const bieuThucHang = /<tr><td>([\s\S]*?)<\/td><td[^>]*>([\s\S]*?)<\/td><\/tr>/gi;
@@ -85,6 +112,7 @@ function tachCacHangDon(htmlPhan, nhom) {
       ma,
       gia,
       chi_tiet: chiTiet,
+      ...tachGioDonNumi(chiTiet),
       da_mo: daMo,
       nhom,
     });

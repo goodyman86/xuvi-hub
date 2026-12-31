@@ -16,6 +16,7 @@ import {
   xoaCache,
 } from './bo-nho-dem.js';
 import { layDangXem } from './dang-xem.js';
+import { docDanhSachDon, ghepDoiChieu, layGiaoDichAppsScript } from './doi-chieu-ngan-hang.js';
 import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
@@ -336,6 +337,24 @@ export default {
 
         return phanHoiJson(
           { ok: true, tim: ketQua.tim, danh_sach: ketQua.danh_sach },
+          200
+        );
+      }
+
+      // POST /api/numi/doi-chieu { danh_sach, force } — ghép đơn NCF với tin ngân hàng ở Apps Script (chỉ Numi)
+      if (duongDan === '/api/numi/doi-chieu' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const body = await docJsonAnToan(request);
+        const nguon = await layGiaoDichAppsScript(env, { boQuaBoNho: body?.force === true });
+        return phanHoiJson(
+          {
+            ok: true,
+            da_cau_hinh: nguon.da_cau_hinh,
+            loi: nguon.loi,
+            theo_don: ghepDoiChieu(docDanhSachDon(body?.danh_sach), nguon.danh_sach),
+          },
           200
         );
       }

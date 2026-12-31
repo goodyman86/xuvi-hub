@@ -4,12 +4,19 @@ import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.j
 import { capNhatVaSoSanhXemDuNumi, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
 import {
+  ghepDoiChieu,
+  layGiaoDichAppsScript,
+  tinhLechPhut,
+  xoaBoNhoDoiChieu,
+} from '../src/doi-chieu-ngan-hang.js';
+import {
   LOC_CHIA_SE_HOP_LE,
   layThongKeChiaSeNumi,
   phanTichDonTuHtmlNumi,
   phanTichGopYTuHtmlNumi,
   phanTichKetQuaTraDonNumi,
   phanTichThongKeTuHtmlNumi,
+  tachGioDonNumi,
   thucHienThaoTacNumi,
 } from '../src/don-numi.js';
 
@@ -624,5 +631,110 @@ describe('API XuVi Hub', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  it('tách giờ tạo và giờ mở từ chi tiết đơn Numi', () => {
+    expect(tachGioDonNumi('99.000đ, 07:10 29/12/2026, đã mở 07:12 29/12/2026, 1/3 thiết bị')).toEqual({
+      tao_luc: Date.parse('2026-12-29T07:10:00+07:00'),
+      mo_luc: Date.parse('2026-12-29T07:12:00+07:00'),
+      chi_tiet_gon: '99.000đ, 1/3 thiết bị',
+    });
+    // Numi dùng dateStyle short nên năm có thể chỉ có 2 số
+    expect(tachGioDonNumi('49.000đ, 08:15 1/1/27, khách báo đã chuyển')).toEqual({
+      tao_luc: Date.parse('2027-01-01T08:15:00+07:00'),
+      mo_luc: null,
+      chi_tiet_gon: '49.000đ, khách báo đã chuyển',
+    });
+    expect(tachGioDonNumi('49.000đ').chi_tiet_gon).toBe('49.000đ');
+  });
+
+  it('ghép đơn NCF với tin ngân hàng, báo lệch tiền, nội dung và giờ', () => {
+    const luc = (gio) => Date.parse(`2026-12-30T${gio}:00+07:00`);
+    const don = (id, tieu_de, gia = 20000) => ({ id, tieu_de, gia, tao_luc: luc('10:00'), mo_luc: luc('10:09') });
+    const gd = (noi_dung, so_tien = 20000, gio = '10:02') => ({ noi_dung, so_tien, thoi_gian: luc(gio) });
+
+    const kq = ghepDoiChieu(
+      [
+        don(1, 'NCF 301226 049 TUVI'),
+        don(2, 'NCF 301226 050 IQ'),
+        don(3, 'NCF 301226 051 EQ'),
+        don(4, 'NCF 301226 052 80NAM', 10000),
+        don(5, 'NCF 301226 053 TAROT'),
+        don(6, 'NCF 301226 054 FULL30', 49000),
+      ],
+      [
+        gd('ncf.301226.049.tuvi'),
+        gd('NCF 301226 050 IQ', 15000),
+        gd('NCF 301226 051 TUVI'),
+        gd('NCF 301226 052 80NAMFT263', 10000),
+        gd('NCF 301226 054 FULL30', 20000, '09:00'),
+        gd('NCF 301226 054 FULL30', 49000, '09:30'),
+      ]
+    );
+
+    expect(kq[1]).toMatchObject({
+      as_noi_dung: 'ncf.301226.049.tuvi',
+      as_thoi_gian: '2026-12-30T03:02:00.000Z',
+      as_so_tien: 20000,
+      lech_tien: false,
+      lech_noi_dung: false,
+      lech_phut_hub: null,
+      lech_phut_mo: 7,
+    });
+    expect(kq[2]).toMatchObject({ lech_tien: true, lech_noi_dung: false });
+    expect(kq[3]).toMatchObject({ lech_tien: false, lech_noi_dung: true });
+    expect(kq[4]).toMatchObject({ lech_tien: false, lech_noi_dung: false });
+    expect(kq[5]).toBeUndefined();
+    expect(kq[6]).toMatchObject({ as_so_tien: 49000, so_lan_chuyen: 2, lech_tien: false, lech_phut_hub: 30 });
+
+    expect(tinhLechPhut(luc('10:06'), luc('10:02'))).toBeNull();
+    expect(tinhLechPhut(luc('10:07'), luc('10:02') + 59000)).toBe(5);
+    expect(tinhLechPhut(luc('10:00'), luc('10:30'))).toBe(-30);
+    const nuaDem = Date.parse('2026-12-31T00:01:00+07:00');
+    expect(tinhLechPhut(nuaDem, nuaDem - 2 * 60000)).toBe(2); // khác ngày
+  });
+
+  it('đọc Apps Script đúng khóa, giữ bộ nhớ ngắn và không ném lỗi khi hỏng', async () => {
+    xoaBoNhoDoiChieu();
+    const cauHinh = { NUMI_AS_URL: 'https://script.google.com/macros/s/thu/exec', NUMI_AS_KEY: 'khoa-doc' };
+    const banGhi = { as_noi_dung: 'NCF 301226 049 TUVI', as_thoi_gian: '2026-12-30T03:02:00.000Z', as_so_tien: 20000 };
+    const goi = vi.fn(async () => Response.json({ ok: true, danh_sach: [banGhi, { as_noi_dung: 'hỏng' }] }));
+
+    const kq = await layGiaoDichAppsScript(cauHinh, { fetchImpl: goi });
+    expect(kq).toMatchObject({ da_cau_hinh: true, loi: '' });
+    expect(kq.danh_sach).toHaveLength(1);
+    expect(JSON.parse(goi.mock.calls[0][1].body)).toEqual({ hanh_dong: 'doi-chieu-numi', key: 'khoa-doc' });
+    await layGiaoDichAppsScript(cauHinh, { fetchImpl: goi });
+    expect(goi).toHaveBeenCalledTimes(1);
+    await layGiaoDichAppsScript(cauHinh, { fetchImpl: goi, boQuaBoNho: true });
+    expect(goi).toHaveBeenCalledTimes(2);
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const hong of [
+      async () => new Response('<html>Lỗi</html>'),
+      async () => Response.json({ ok: false, error: 'unauthorized' }),
+      async () => {
+        throw new Error('mất mạng');
+      },
+    ]) {
+      const loi = await layGiaoDichAppsScript(cauHinh, { fetchImpl: hong, boQuaBoNho: true });
+      expect(loi.danh_sach).toEqual([]);
+      expect(loi.loi).not.toBe('');
+    }
+    vi.restoreAllMocks();
+    xoaBoNhoDoiChieu();
+  });
+
+  it('API đối chiếu cần đăng nhập và trả rỗng khi chưa nối Apps Script', async () => {
+    const goi = (headers) =>
+      exports.default.fetch('http://example.com/api/numi/doi-chieu', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ danh_sach: [{ id: 1, tieu_de: 'NCF 301226 049 TUVI', gia: 20000 }] }),
+      });
+    expect((await goi({})).status).toBe(401);
+    const res = await goi({ Authorization: `Bearer ${MAT_KHAU_TEST}` });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, da_cau_hinh: false, theo_don: {} });
   });
 });

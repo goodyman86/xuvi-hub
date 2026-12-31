@@ -22,6 +22,7 @@
   --nut-chinh-nen: light-dark(#1e293b, #ecebe6);
   --nut-chinh-chu: light-dark(#ffffff, #141517);
   --loi: light-dark(#b42318, #f07167);
+  --cam: light-dark(#b45309, #f0a35e);
   --numi: #6d28d9;
   --numi-chu: light-dark(#6d28d9, #b7a4ff);
   --bong: 0 2px 8px rgba(15, 23, 42, 0.04);
@@ -1581,6 +1582,60 @@ input:focus-visible {
   font-size: 0.82rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Đối chiếu Bank / Hub dưới mỗi đơn NCF */
+.doi-chieu-don {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+  margin-top: 5px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.moc-doi-chieu {
+  white-space: nowrap;
+}
+
+.moc-doi-chieu b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lech-phut {
+  font-size: 0.72rem;
+}
+
+.lech-phut.tre {
+  font-weight: 600;
+  color: var(--cam);
+}
+
+.canh-bao-lech {
+  --mau-lech: var(--loi);
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mau-lech) 40%, var(--border));
+  background-color: color-mix(in srgb, var(--mau-lech) 9%, var(--card));
+  color: var(--mau-lech);
+  font-size: 0.74rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.canh-bao-lech.cam {
+  --mau-lech: var(--cam);
+}
+
+.ghi-chu-doi-chieu {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .nhan-tt-don {
