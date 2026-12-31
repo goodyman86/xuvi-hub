@@ -16,6 +16,7 @@ const trangThai = {
   ngayDonMo: new Map(),
   bangXemDuMo: null, // null: chưa bấm lần nào, mở sẵn trên desktop và gập trên điện thoại
   tuKhoaTraDon: '',
+  hienDoanhThu: false,
   ketQuaTraDon: null,
   dangTraDon: false,
   doiChieuNumi: { theoDon: {}, cachMo: {}, loi: '', luot: 0 }, // giờ và tiền bank theo id đơn, lấy từ Apps Script
@@ -48,6 +49,7 @@ const phanTu = {
   trangThaiTai: document.getElementById('trang-thai-tai'),
   luoiDuAn: document.getElementById('luoi-du-an'),
   khungDuAn: document.getElementById('khung-du-an'),
+  khoiEngForKid: document.getElementById('khoi-engforkid'),
   cotPhai: document.getElementById('cot-phai'),
   khoiLanToa: document.getElementById('khoi-lan-toa'),
   khoiViecLumen: document.getElementById('khoi-viec-lumen'),
@@ -1050,6 +1052,286 @@ function dinhDangTien(soTien) {
   return `${dinhDangSo.format(Number(soTien) || 0)}đ`;
 }
 
+/* --- EngForKid --- */
+const MAU_ENGFORKID = '#15803d';
+
+const ICON_MU =
+  '<path d="M22 9L12 5 2 9l10 4 10-4z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/>';
+
+const ICON_TAB = {
+  tong_quan: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
+  numi: '<path d="M4 20V6l11 14V9"/><path d="M19 2c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z"/>',
+  signvn: '<circle cx="12" cy="12" r="10"/><path d="M15 9c-.5-1.2-1.6-2-3-2-1.7 0-3 1-3 2.5 0 3.5 6 1.5 6 5 0 1.5-1.3 2.5-3 2.5-1.4 0-2.5-.8-3-2"/>',
+  lumenvn: '<path d="M12 2v20M6 8h12"/>',
+  engforkid: ICON_MU,
+};
+
+const ICON_MAT =
+  '<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>';
+const ICON_MAT_TAT = `${ICON_MAT}<path d="M3 3l18 18"/>`;
+
+function taoSvg(hinh) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${hinh}</svg>`;
+}
+
+function taoPhanTu(the, lop, ...con) {
+  const el = document.createElement(the);
+  if (lop) el.className = lop;
+  el.append(...con);
+  return el;
+}
+
+function taoLinkEngForKid(efk) {
+  const link = taoLinkViec(efk.url, 'Mở web ↗', 'nut-lien-ket nut-mo-web');
+  link.rel = 'noopener noreferrer';
+  link.addEventListener('click', (suKien) => suKien.stopPropagation());
+  return link;
+}
+
+/* Thẻ tóm tắt ở Tổng quan */
+function taoTheEngForKid(efk) {
+  const the = taoPhanTu('article', 'the-du-an the-engforkid');
+  the.dataset.duAn = 'engforkid';
+  the.style.setProperty('--mau-du-an', MAU_ENGFORKID);
+  the.style.setProperty('--mau-nhat', '#f0fdf4');
+
+  const ten = taoPhanTu(
+    'div',
+    'ten-du-an-wrap',
+    taoPhanTu('span', 'cham-mau'),
+    taoPhanTu('h3', 'ten-du-an', efk.ten)
+  );
+  const dau = taoPhanTu('div', 'dau-the-du-an', ten);
+  if (efk.la_so_mau) dau.append(taoPhanTu('span', 'nhan-gop-y-moi', 'Số mẫu'));
+
+  const so = (nhan, giaTri, phu) => {
+    const o = taoPhanTu(
+      'div',
+      'o-efk-gon',
+      taoPhanTu('strong', 'gia-tri-so', giaTri),
+      taoPhanTu('span', 'nhan-so', nhan)
+    );
+    if (phu) o.append(taoPhanTu('span', 'phu-efk', phu));
+    return o;
+  };
+  const luoi = taoPhanTu(
+    'div',
+    'luoi-efk-gon',
+    so('Tổng học viên', dinhDangSo.format(efk.tong_hoc_vien)),
+    so('Đang học', dinhDangSo.format(efk.dang_hoc)),
+    so(
+      'Sắp hết buổi / Chưa đóng phí',
+      `${dinhDangSo.format(efk.sap_het_buoi)} / ${dinhDangSo.format(efk.chua_dong_hoc_phi)}`
+    ),
+    so(
+      'Truy cập hôm nay / tổng',
+      `${dinhDangSo.format(efk.truy_cap.hom_nay)} / ${dinhDangSo.format(efk.truy_cap.tong)}`
+    )
+  );
+
+  const chan = taoPhanTu('div', 'chan-the-du-an', taoLinkEngForKid(efk));
+  chan.addEventListener('click', (suKien) => suKien.stopPropagation());
+  the.append(dau, taoPhanTu('div', 'than-the-du-an', luoi, chan));
+
+  the.addEventListener('click', () => {
+    if (tabWorkspaceHienTai !== 'tong_quan') return;
+    if (window.getSelection()?.toString()) return;
+    apDungTabWorkspace('engforkid');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  return the;
+}
+
+function taoOSoLieu({ icon, mau, giaTri, nhan, phu }) {
+  const bieuTuong = taoPhanTu('span', `icon-efk ${mau}`);
+  bieuTuong.innerHTML = taoSvg(icon);
+  const chu = taoPhanTu(
+    'div',
+    'chu-efk',
+    taoPhanTu('strong', 'gia-tri-so', giaTri),
+    taoPhanTu('span', 'nhan-so', nhan)
+  );
+  if (phu) chu.append(taoPhanTu('span', 'phu-efk', phu));
+  return taoPhanTu('div', 'o-efk', bieuTuong, chu);
+}
+
+function taoODoanhThu(efk) {
+  const chuSo = () => {
+    if (!trangThai.hienDoanhThu) return '*******';
+    return efk.tong_doanh_thu === null ? 'Chưa có số' : dinhDangTien(efk.tong_doanh_thu);
+  };
+  const o = taoOSoLieu({
+    icon: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    mau: 'mau-ngoc',
+    giaTri: chuSo(),
+    nhan: 'Tổng doanh thu',
+  });
+  const nut = taoPhanTu('button', 'nut-mat');
+  nut.type = 'button';
+  const veNut = () => {
+    nut.innerHTML = taoSvg(trangThai.hienDoanhThu ? ICON_MAT_TAT : ICON_MAT);
+    const chu = trangThai.hienDoanhThu ? 'Ẩn doanh thu' : 'Hiện doanh thu';
+    nut.title = chu;
+    nut.setAttribute('aria-label', chu);
+    nut.setAttribute('aria-pressed', String(trangThai.hienDoanhThu));
+  };
+  veNut();
+  nut.addEventListener('click', () => {
+    trangThai.hienDoanhThu = !trangThai.hienDoanhThu;
+    o.querySelector('.gia-tri-so').textContent = chuSo();
+    veNut();
+  });
+  o.append(nut);
+  return o;
+}
+
+const MAU_BIEU_DO = {
+  lop: ['#f59e0b', '#10b981', '#3b82f6', '#d946ef'],
+  tinhTrang: ['#8a9a5b', '#94a3b8', '#ef4444'],
+  hocPhi: ['#10b981', '#ef4444'],
+};
+
+function taoBieuDoTron(tieuDe, dsMuc, dsMau) {
+  const tong = dsMuc.reduce((cong, muc) => cong + muc.so, 0);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 42 42');
+  svg.setAttribute('aria-hidden', 'true');
+  let daVe = 0;
+  const chuThich = taoPhanTu('ul', 'chu-thich-tron');
+  dsMuc.forEach((muc, i) => {
+    const mau = dsMau[i % dsMau.length];
+    const phan = tong > 0 ? (muc.so / tong) * 100 : 0;
+    // Bán kính 15.9155 cho chu vi đúng 100, nên nét đứt tính thẳng theo phần trăm
+    const vong = document.createElementNS(NS, 'circle');
+    for (const [k, v] of Object.entries({
+      cx: 21,
+      cy: 21,
+      r: 15.9155,
+      fill: 'none',
+      stroke: mau,
+      'stroke-width': 6,
+      'stroke-dasharray': `${phan} ${100 - phan}`,
+      'stroke-dashoffset': 25 - daVe,
+    })) {
+      vong.setAttribute(k, v);
+    }
+    svg.append(vong);
+    daVe += phan;
+
+    const cham = taoPhanTu('span', 'cham-nho');
+    cham.style.backgroundColor = mau;
+    chuThich.append(
+      taoPhanTu(
+        'li',
+        '',
+        cham,
+        taoPhanTu('span', 'ten-muc-tron', muc.nhan),
+        taoPhanTu('strong', '', dinhDangSo.format(muc.so)),
+        taoPhanTu('span', 'phu-efk', `(${Math.round(phan)}%)`)
+      )
+    );
+  });
+  const tam = taoPhanTu(
+    'div',
+    'tam-tron',
+    taoPhanTu('strong', '', dinhDangSo.format(tong)),
+    taoPhanTu('span', '', 'học viên')
+  );
+  return taoPhanTu(
+    'article',
+    'the-efk',
+    taoPhanTu('h3', '', tieuDe),
+    taoPhanTu('div', 'than-tron', taoPhanTu('div', 'vong-tron', svg, tam), chuThich)
+  );
+}
+
+/* Nội dung tab EngForKid */
+function veKhoiEngForKid(maTab) {
+  const khoi = phanTu.khoiEngForKid;
+  const efk = trangThai.duLieu?.engforkid;
+  const hien = maTab === 'engforkid' && Boolean(efk);
+  khoi.classList.toggle('an', !hien);
+  if (!hien) return;
+
+  const canhBao = taoPhanTu(
+    'div',
+    'canh-bao-efk',
+    taoPhanTu(
+      'p',
+      '',
+      `${dinhDangSo.format(efk.chua_dong_hoc_phi)} học viên chưa đóng học phí · ${dinhDangSo.format(efk.sap_het_buoi)} bé sắp hết buổi`
+    ),
+    taoLinkEngForKid(efk)
+  );
+
+  const dau = taoPhanTu('div', 'dau-lan-toa', taoPhanTu('h2', '', 'Số liệu trung tâm'));
+  if (efk.la_so_mau) dau.append(taoPhanTu('span', 'ghi-chu-nho', 'Số mẫu, chưa nối dữ liệu thật'));
+
+  const homNay = (muc) => `Hôm nay: ${dinhDangSo.format(muc.hom_nay)}`;
+  const luoi = taoPhanTu(
+    'div',
+    'luoi-efk',
+    taoOSoLieu({
+      icon: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 4a4 4 0 0 1 0 8M22 21v-2a5 5 0 0 0-3-4.5"/>',
+      mau: 'mau-la',
+      giaTri: dinhDangSo.format(efk.tong_hoc_vien),
+      nhan: 'Tổng học viên',
+    }),
+    taoOSoLieu({
+      icon: '<circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/>',
+      mau: 'mau-la',
+      giaTri: dinhDangSo.format(efk.dang_hoc),
+      nhan: 'Đang học',
+    }),
+    taoOSoLieu({
+      icon: '<circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 11h6"/>',
+      mau: 'mau-do',
+      giaTri: dinhDangSo.format(efk.da_nghi),
+      nhan: 'Đã nghỉ học',
+      phu: efk.ly_do_nghi_nhieu_nhat && `Nhiều nhất: ${efk.ly_do_nghi_nhieu_nhat}`,
+    }),
+    taoODoanhThu(efk),
+    taoOSoLieu({
+      icon: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+      mau: 'mau-tim',
+      giaTri: `${dinhDangSo.format(efk.ty_le_diem_danh)}%`,
+      nhan: 'Tỷ lệ điểm danh',
+    }),
+    taoOSoLieu({
+      icon: ICON_MAT,
+      mau: 'mau-la',
+      giaTri: dinhDangSo.format(efk.truy_cap.tong),
+      nhan: 'Lượt truy cập trang chính',
+      phu: homNay(efk.truy_cap),
+    }),
+    taoOSoLieu({
+      icon: ICON_MU,
+      mau: 'mau-do',
+      giaTri: dinhDangSo.format(efk.dang_ky_hoc_thu.tong),
+      nhan: 'Lượt bấm Đăng ký học thử',
+      phu: homNay(efk.dang_ky_hoc_thu),
+    }),
+    taoOSoLieu({
+      icon: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>',
+      mau: 'mau-tim',
+      giaTri: dinhDangSo.format(efk.tra_cuu_feedback.tong),
+      nhan: 'Lượt tra cứu feedback',
+      phu: homNay(efk.tra_cuu_feedback),
+    })
+  );
+
+  const bieuDo = taoPhanTu(
+    'div',
+    'luoi-tron',
+    taoBieuDoTron('Học viên theo lớp', efk.theo_lop, MAU_BIEU_DO.lop),
+    taoBieuDoTron('Học viên theo tình trạng học', efk.theo_tinh_trang, MAU_BIEU_DO.tinhTrang),
+    taoBieuDoTron('Học viên theo trạng thái học phí', efk.theo_hoc_phi, MAU_BIEU_DO.hocPhi)
+  );
+
+  khoi.replaceChildren(canhBao, dau, luoi, bieuDo);
+}
+
 function veLuoiDuAn() {
   // Giữ vị trí đang vuốt khi vẽ lại thẻ
   const viTriVuot = phanTu.luoiDuAn.scrollLeft;
@@ -1315,8 +1597,11 @@ function veLuoiDuAn() {
     phanTu.luoiDuAn.append(the);
   }
 
+  const efk = trangThai.duLieu.engforkid;
+  if (efk) phanTu.luoiDuAn.append(taoTheEngForKid(efk));
+
   phanTu.chamTrang.replaceChildren(
-    ...trangThai.duLieu.du_an.map((duAn) => {
+    ...[...trangThai.duLieu.du_an, ...(efk ? [{ mau: MAU_ENGFORKID }] : [])].map((duAn) => {
       const cham = document.createElement('span');
       cham.style.setProperty('--mau-du-an', duAn.mau);
       return cham;
@@ -2586,6 +2871,7 @@ phanTu.nutKhoa.addEventListener('click', async () => {
     phanTu.nutKhoa.disabled = false;
     huyLuotTai();
     trangThai.duLieu = null;
+    trangThai.hienDoanhThu = false;
     phanTu.oMatKhau.value = '';
     hienManKhoa('');
     hienThongBao('Đã đăng xuất.');
@@ -2665,7 +2951,7 @@ function boLocTheoTab(maTab) {
 function xepKhoiChiTiet(maTab) {
   const { cotPhai, khuGopY, noiDungChinh, noiDungThongKeNumi, noiDungChiaSeNumi } = phanTu;
   const coBangNumi = maTab === 'numi' && noiDungThongKeNumi.childElementCount > 0;
-  const khoiPhai = maTab === 'tong_quan' ? null : coBangNumi ? noiDungThongKeNumi : khuGopY;
+  const khoiPhai = maTab === 'tong_quan' || maTab === 'engforkid' ? null : coBangNumi ? noiDungThongKeNumi : khuGopY;
 
   if (khoiPhai !== noiDungThongKeNumi && noiDungThongKeNumi.parentNode === cotPhai) {
     noiDungChiaSeNumi.before(noiDungThongKeNumi);
@@ -2690,8 +2976,15 @@ function capNhatBoCucTheoTab() {
 
   const dsDuAn = trangThai.duLieu?.du_an || [];
   phanTu.luoiDuAn.querySelectorAll('.the-du-an').forEach((the, idx) => {
-    the.classList.toggle('an-theo-tab', maTab !== 'tong_quan' && dsDuAn[idx]?.id !== maTab);
+    const ma = dsDuAn[idx]?.id ?? the.dataset.duAn;
+    the.classList.toggle('an-theo-tab', maTab !== 'tong_quan' && ma !== maTab);
   });
+
+  // Tab EngForKid có bố cục riêng, không dùng thẻ bên trái và hộp thư góp ý
+  const laEng = maTab === 'engforkid';
+  phanTu.khungDuAn.classList.toggle('an', laEng);
+  phanTu.khuGopY.classList.toggle('an-theo-tab', laEng);
+  veKhoiEngForKid(maTab);
 
   veKhoiViecLumen(maTab);
   veKhoiLanToa(maTab);
@@ -2751,6 +3044,8 @@ function khoiTaoThanhWorkspace() {
       mau: d.mau,
     })),
   ];
+  const efk = trangThai.duLieu.engforkid;
+  if (efk) cacTab.push({ ma: 'engforkid', ten: efk.ten_day_du, mau: MAU_ENGFORKID });
 
   for (const t of cacTab) {
     const nut = document.createElement('button');
@@ -2758,14 +3053,19 @@ function khoiTaoThanhWorkspace() {
     nut.role = 'tab';
     nut.dataset.tab = t.ma;
     nut.className = `nut-workspace${t.ma === tabWorkspaceHienTai ? ' dang-chon' : ''}`;
+    nut.title = t.ten;
+    nut.setAttribute('aria-label', t.ten);
+    nut.setAttribute('aria-selected', String(t.ma === tabWorkspaceHienTai));
+    if (t.mau) nut.style.setProperty('--mau-du-an', t.mau);
+    // Chuỗi SVG cố định, không chứa dữ liệu người dùng. Dự án chưa có icon thì dùng chữ đầu
+    if (ICON_TAB[t.ma]) nut.innerHTML = taoSvg(ICON_TAB[t.ma]);
+    else nut.textContent = t.ten.slice(0, 2);
     if (t.mau) {
       const cham = document.createElement('span');
       cham.className = 'cham-nho';
-      cham.style.backgroundColor = t.mau;
       cham.setAttribute('aria-hidden', 'true');
       nut.append(cham);
     }
-    nut.append(document.createTextNode(t.ten));
     nut.addEventListener('click', () => apDungTabWorkspace(t.ma));
     thanh.append(nut);
   }
