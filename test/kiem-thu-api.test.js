@@ -1,6 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { capNhatVaSoSanhXemDuNumi, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
+import { layDangXem } from '../src/dang-xem.js';
 import {
   layThongKeChiaSeNumi,
   phanTichDonTuHtmlNumi,
@@ -528,5 +529,17 @@ describe('API XuVi Hub', () => {
     const tk = await layThongKeChiaSe(env.DB, new Date('2026-12-31T03:00:00Z'));
     expect(tk.theo_du_an.signvn.tong.share_click).toBe(2);
     expect(tk.theo_du_an.signvn.hom_nay.share_click).toBe(1);
+  });
+
+  it('trả số người đang xem của SignVN, Lumen VN và để null khi không đọc được', async () => {
+    const res = await exports.default.fetch('http://example.com/api/tong-hop', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    const { du_an: duAn } = await res.json();
+    expect(duAn.find((d) => d.id === 'signvn').dang_xem).toBe(4);
+    expect(duAn.find((d) => d.id === 'lumenvn').dang_xem).toBe(0);
+    expect(duAn.find((d) => d.id === 'numi').dang_xem).toBeNull();
+
+    expect(await layDangXem({})).toEqual({ signvn: null, lumenvn: null });
   });
 });

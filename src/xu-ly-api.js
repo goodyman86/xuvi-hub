@@ -7,6 +7,7 @@ import {
   timDuAnTheoId,
   timDuAnTheoMaChiaSe,
 } from './cau-hinh-du-an.js';
+import { layDangXem } from './dang-xem.js';
 import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
@@ -319,12 +320,13 @@ export default {
         if (loiXacThuc) return loiXacThuc;
 
         const locChiaSe = url.searchParams.get('loc_chia_se') || 'tat_ca';
-        const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa] = await Promise.all([
+        const [tongHop, duLieuNumi, chiaSeNumi, cfPhu, lanToa, dangXem] = await Promise.all([
           layDuLieuTongHop(env.DB, DANH_SACH_DU_AN),
           layDuLieuNumi(env),
           layThongKeChiaSeNumi(env, locChiaSe),
           layThongKeCloudflarePhu(env),
           layThongKeChiaSe(env.DB),
+          layDangXem(env),
         ]);
 
         let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -346,6 +348,9 @@ export default {
             du_an: tongHop.du_an.map((duAn) => ({
               ...duAn,
               chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
+              dang_xem:
+                dangXem[duAn.id] ??
+                (duAn.id === 'numi' ? (thongKeNumi?.nguoi_truy_cap?.dang_xem ?? null) : null),
             })),
             don_numi: duLieuNumi.don_numi,
             gop_y_numi: duLieuNumi.gop_y_numi,

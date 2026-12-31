@@ -792,11 +792,10 @@ function veLuoiDuAn() {
 
     tenWrap.append(cham, ten);
 
-    const truyCap = duAn.id === 'numi' ? trangThai.duLieu.thong_ke_numi?.nguoi_truy_cap : null;
-    if (truyCap) {
+    if (Number.isInteger(duAn.dang_xem)) {
       const dangXem = document.createElement('span');
       dangXem.className = 'dang-xem';
-      dangXem.textContent = `${dinhDangSo.format(truyCap.dang_xem || 0)} đang xem`;
+      dangXem.textContent = `${dinhDangSo.format(duAn.dang_xem)} đang xem`;
       tenWrap.append(dangXem);
     }
 
@@ -872,6 +871,7 @@ function veLuoiDuAn() {
     khungBieuDo.append(bieuDo, trucNgay);
 
     // Đơn + số phiên ở lại từ 2 phút, riêng cho thẻ Numi
+    const truyCap = duAn.id === 'numi' ? trangThai.duLieu.thong_ke_numi?.nguoi_truy_cap : null;
     const tomTatNumi = document.createElement('div');
     tomTatNumi.className = 'tom-tat-numi';
 
