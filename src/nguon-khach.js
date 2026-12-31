@@ -69,6 +69,7 @@ const QUERY = `
           limit: 200
         ) {
           sum { visits }
+          avg { sampleInterval }
           dimensions { refererHost }
         }
         thiet_bi: rumPageloadEventsAdaptiveGroups(
@@ -96,7 +97,25 @@ export function layMocBatDau(id, bayGio) {
   return id === 'numi' ? iso(bayGio - 7 * 864e5) : taoMocThoiGianVN(bayGio).bay_ngay;
 }
 
+/** Cloudflare có lúc trả số lấy mẫu, app ít khách thì lệch hẳn thẻ: hỏi lại tối đa 3 lần. Numi đông khách, lấy mẫu là bình thường. */
 async function layMotApp(env, id, host, bayGio, fetchImpl) {
+  let taiKhoan;
+  for (let lan = 0; lan < (id === 'numi' ? 1 : 3); lan += 1) {
+    taiKhoan = await hoiCloudflare(env, id, host, bayGio, fetchImpl);
+    const { nguon = [] } = taiKhoan;
+    if (nguon.length && nguon.every((d) => Number(d.avg?.sampleInterval || 1) <= 1)) break;
+  }
+  return {
+    ok: true,
+    nguon: gopTheoTen(taiKhoan.nguon, (d) => datTenNguon(d.refererHost), SO_NGUON_HIEN),
+    thiet_bi: gopTheoTen(
+      taiKhoan.thiet_bi,
+      (d) => TEN_THIET_BI[String(d.deviceType || '').toLowerCase()] ?? 'Không rõ'
+    ),
+  };
+}
+
+async function hoiCloudflare(env, id, host, bayGio, fetchImpl) {
   const res = await fetchImpl('https://api.cloudflare.com/client/v4/graphql', {
     method: 'POST',
     signal: AbortSignal.timeout(HAN_CHO_MS),
@@ -119,14 +138,7 @@ async function layMotApp(env, id, host, bayGio, fetchImpl) {
   if (json.errors?.length) throw new Error(json.errors[0].message || 'Lỗi GraphQL');
   const taiKhoan = json.data?.viewer?.accounts?.[0];
   if (!taiKhoan) throw new Error('Không có dữ liệu cho tài khoản này');
-  return {
-    ok: true,
-    nguon: gopTheoTen(taiKhoan.nguon, (d) => datTenNguon(d.refererHost), SO_NGUON_HIEN),
-    thiet_bi: gopTheoTen(
-      taiKhoan.thiet_bi,
-      (d) => TEN_THIET_BI[String(d.deviceType || '').toLowerCase()] ?? 'Không rõ'
-    ),
-  };
+  return taiKhoan;
 }
 
 /**

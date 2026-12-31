@@ -2229,8 +2229,26 @@ function taoTheGopY(gopY, banDoDuAn) {
   return dong;
 }
 
+/* Ở bộ lọc SignVN: cho biết Hộp thư SignVN có gì, để số 0 trên hub không bị hiểu là mất thư */
+function taoGhiChuHopThuSignVN() {
+  const hopThu = trangThai.duLieu.hop_thu_signvn;
+  const ghiChu = document.createElement('p');
+  ghiChu.className = 'ghi-chu-hop-thu';
+  let chu = 'Hub chưa đọc được Hộp thư SignVN. ';
+  if (hopThu && hopThu.tong === 0) chu = 'Hộp thư SignVN đang trống. ';
+  else if (hopThu) {
+    const mayThu = hopThu.may_thu
+      ? `, trong đó ${dinhDangSo.format(hopThu.may_thu)} thư gửi từ máy thử (không đưa về hub)`
+      : '';
+    chu = `Hộp thư SignVN có ${dinhDangSo.format(hopThu.tong)} thư${mayThu}. `;
+  }
+  ghiChu.append(chu, taoLinkViec('https://signvn.goodyman86-a14.workers.dev/api/hop-thu', 'Mở hộp thư ↗', ''));
+  return ghiChu;
+}
+
 function veDanhSachGopY() {
   phanTu.danhSachGopY.textContent = '';
+  if (trangThai.boLoc === 'signvn') phanTu.danhSachGopY.append(taoGhiChuHopThuSignVN());
 
   const banDoDuAn = new Map(trangThai.duLieu.du_an.map((d) => [d.id, d]));
   const dsHienThi = layGopYDaLoc();

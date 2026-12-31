@@ -34,99 +34,93 @@ export function taoMocThoiGianVN(nowMs = Date.now()) {
   };
 }
 
-/**
- * Gọi Cloudflare GraphQL API cho một khoảng thời gian theo requestHost.
- */
-async function goiGraphQLMotMoc(env, host, since, until) {
-  const query = `
-    query ($accountTag: string!, $host: string!, $since: Time!, $until: Time!) {
-      viewer {
-        accounts(filter: { accountTag: $accountTag }) {
-          rumPageloadEventsAdaptiveGroups(
-            filter: {
-              AND: [
-                { requestHost: $host }
-                { datetime_geq: $since, datetime_leq: $until }
-              ]
-            }
-            limit: 100
-          ) {
-            count
-            sum {
-              visits
-            }
-          }
-        }
-      }
-    }
-  `;
+const SO_NGAY = 30;
+const SO_LAN_GOI = 3;
+const NGAY_MS = 24 * 60 * 60 * 1000;
 
-  const res = await fetch('https://api.cloudflare.com/client/v4/graphql', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      query,
-      variables: {
-        accountTag: env.CF_ACCOUNT_ID,
-        host,
-        since,
-        until,
-      },
-    }),
+/** Một câu hỏi, mỗi ngày (giờ Việt Nam) một nhóm riêng; n0 là hôm nay. */
+function taoQueryTheoNgay(dauHomNayMs, nowMs) {
+  const cacNgay = Array.from({ length: SO_NGAY }, (_, i) => {
+    const tu = catIsoKhongMs(dauHomNayMs - i * NGAY_MS);
+    const den = catIsoKhongMs(i ? dauHomNayMs - (i - 1) * NGAY_MS : nowMs);
+    return `n${i}: rumPageloadEventsAdaptiveGroups(
+      filter: { requestHost: $host, datetime_geq: "${tu}", datetime_lt: "${den}" }
+      limit: 1
+    ) { count sum { visits } avg { sampleInterval } }`;
   });
-
-  if (!res.ok) {
-    throw new Error(`Cloudflare GraphQL lỗi HTTP ${res.status}`);
-  }
-
-  const json = await res.json();
-  if (json.errors?.length) {
-    throw new Error(json.errors[0].message || 'Lỗi GraphQL từ Cloudflare.');
-  }
-
-  const nhom =
-    json?.data?.viewer?.accounts?.[0]?.rumPageloadEventsAdaptiveGroups || [];
-
-  let visits = 0;
-  let page_views = 0;
-  for (const dong of nhom) {
-    page_views += Number(dong?.count || 0);
-    visits += Number(dong?.sum?.visits || 0);
-  }
-
-  return { visits, page_views };
+  return `query ($accountTag: string!, $host: string!) {
+    viewer { accounts(filter: { accountTag: $accountTag }) { ${cacNgay.join('\n')} } }
+  }`;
 }
 
 /**
- * Lấy số liệu 3 mốc (Hôm nay, 7 ngày qua, 30 ngày qua) cho 1 host.
+ * Cloudflare có lúc trả số lấy mẫu (cứ 10 lượt ghi 1), web ít khách thì thành 0 hoặc lệch hẳn.
+ * Vì vậy hỏi lại vài lần và với mỗi ngày giữ bản ít lấy mẫu nhất.
  */
-async function layThongKeMotSite(env, host, boQuaCache) {
-  if (!host) {
-    return { da_cau_hinh: false };
-  }
+async function laySoTheoNgay(env, host, nowMs, fetchImpl) {
+  const query = taoQueryTheoNgay(Date.parse(taoMocThoiGianVN(nowMs).hom_nay), nowMs);
+  let totNhat = null;
 
+  for (let lan = 0; lan < SO_LAN_GOI; lan += 1) {
+    const res = await fetchImpl('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ query, variables: { accountTag: env.CF_ACCOUNT_ID, host } }),
+    });
+    if (!res.ok) throw new Error(`Cloudflare GraphQL lỗi HTTP ${res.status}`);
+
+    const json = await res.json();
+    if (json.errors?.length) {
+      throw new Error(json.errors[0].message || 'Lỗi GraphQL từ Cloudflare.');
+    }
+
+    const taiKhoan = json?.data?.viewer?.accounts?.[0] || {};
+    const banMoi = Array.from({ length: SO_NGAY }, (_, i) => {
+      const dong = taiKhoan[`n${i}`]?.[0];
+      return {
+        visits: Number(dong?.sum?.visits || 0),
+        page_views: Number(dong?.count || 0),
+        // Ngày trống có thể vì mẫu thưa bỏ sót, nên xếp sau bản có số
+        lay_mau: dong ? Number(dong.avg?.sampleInterval || 1) : Infinity,
+      };
+    });
+    totNhat = totNhat
+      ? totNhat.map((cu, i) => (banMoi[i].lay_mau < cu.lay_mau ? banMoi[i] : cu))
+      : banMoi;
+    // Trống hết cũng hỏi lại: mẫu thưa có thể bỏ sót toàn bộ web ít khách
+    const coSo = banMoi.filter((n) => n.lay_mau < Infinity);
+    if (coSo.length && coSo.every((n) => n.lay_mau <= 1)) break;
+  }
+  return totNhat;
+}
+
+const congNgay = (cacNgay, soNgay) =>
+  cacNgay.slice(0, soNgay).reduce(
+    (tong, n) => ({ visits: tong.visits + n.visits, page_views: tong.page_views + n.page_views }),
+    { visits: 0, page_views: 0 }
+  );
+
+/**
+ * Lấy số liệu 3 mốc (Hôm nay, 7 ngày qua, 30 ngày qua) cho 1 host, cộng từ cùng một bảng theo ngày
+ * nên mốc dài không bao giờ nhỏ hơn mốc ngắn.
+ */
+export async function layThongKeMotSite(env, host, boQuaCache, fetchImpl = fetch) {
   const bayGio = Date.now();
   const banCache = boNhoCache.get(host);
   if (!boQuaCache && banCache && bayGio - banCache.luc < CACHE_TTL_MS) {
     return banCache.duLieu;
   }
 
-  const moc = taoMocThoiGianVN();
-  const [homNay, bayNgay, baMuoiNgay] = await Promise.all([
-    goiGraphQLMotMoc(env, host, moc.hom_nay, moc.until),
-    goiGraphQLMotMoc(env, host, moc.bay_ngay, moc.until),
-    goiGraphQLMotMoc(env, host, moc.ba_muoi_ngay, moc.until),
-  ]);
-
+  const cacNgay = await laySoTheoNgay(env, host, bayGio, fetchImpl);
   const duLieu = {
     da_cau_hinh: true,
     cap_nhat_luc: new Date(bayGio).toISOString(),
-    hom_nay: homNay,
-    bay_ngay: bayNgay,
-    ba_muoi_ngay: baMuoiNgay,
+    hom_nay: congNgay(cacNgay, 1),
+    bay_ngay: congNgay(cacNgay, 7),
+    ba_muoi_ngay: congNgay(cacNgay, SO_NGAY),
   };
 
   boNhoCache.set(host, { luc: bayGio, duLieu });
