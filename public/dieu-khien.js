@@ -542,7 +542,8 @@ function veKhuChiaSeNumi() {
       const tdVip = document.createElement('td');
       const nhanVip = document.createElement('span');
       nhanVip.className = `nhan-tt-chia-se${item.co_vip ? ' con-han' : ''}`;
-      nhanVip.textContent = item.co_vip ? 'Còn hạn' : 'Hết hạn';
+      // Người chia sẻ chỉ có VIP khi đã có bạn dùng hoặc cài qua mã, nên chưa có lượt nào thì chưa từng có VIP
+      nhanVip.textContent = item.co_vip ? 'Còn hạn' : dung + cai > 0 ? 'Hết hạn' : 'Chưa có VIP';
       tdVip.append(nhanVip);
 
       tr.append(tdMa, tdMo, tdDungCai, tdVip);
