@@ -1095,6 +1095,30 @@ function chuDangXemEfk(dx) {
   return `Đang xem: web ${dinhDangSo.format(dx.web)} · app quản lý ${dinhDangSo.format(dx.app)}`;
 }
 
+/* Tên các tài khoản đang đăng nhập app quản lý và web (chỉ ở tab EngForKid) */
+function taoKhoiDangNhap(ds) {
+  const cot = (tieuDe, muc, chu) =>
+    taoPhanTu(
+      'div',
+      'cot-dang-nhap',
+      taoPhanTu('h3', '', `${tieuDe} (${dinhDangSo.format(muc.length)})`),
+      muc.length
+        ? taoPhanTu('ul', '', ...muc.map((m) => taoPhanTu('li', '', taoPhanTu('span', '', m.ten), taoPhanTu('small', '', chu(m)))))
+        : taoPhanTu('p', 'ghi-chu-nho', 'Chưa có ai.')
+    );
+  return taoPhanTu(
+    'div',
+    'the-efk khoi-dang-nhap',
+    taoPhanTu('div', 'dau-lan-toa', taoPhanTu('h2', '', 'Đang đăng nhập'), taoPhanTu('span', 'ghi-chu-nho', '5 phút gần nhất')),
+    taoPhanTu(
+      'div',
+      'luoi-dang-nhap',
+      cot('App quản lý', ds.app, (m) => m.vai_tro),
+      cot('Web', ds.web, (m) => (m.dang_lam ? `Đang làm bài: ${m.dang_lam}` : 'Đang xem web'))
+    )
+  );
+}
+
 function taoTheEngForKid(efk) {
   const the = taoPhanTu('article', 'the-du-an the-engforkid');
   the.dataset.duAn = 'engforkid';
@@ -1380,7 +1404,7 @@ function veKhoiEngForKid(maTab) {
     taoBieuDoTron('Học viên theo trạng thái học phí', efk.theo_hoc_phi)
   );
 
-  khoi.replaceChildren(canhBao, dau, luoi, bieuDo);
+  khoi.replaceChildren(canhBao, dau, luoi, ...(efk.dang_dang_nhap ? [taoKhoiDangNhap(efk.dang_dang_nhap)] : []), bieuDo);
 }
 
 /* Biểu đồ cột mảnh 7 ngày gần nhất, ngày cuối là hôm nay */
