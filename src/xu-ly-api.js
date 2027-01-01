@@ -1,6 +1,7 @@
 import {
   DANH_SACH_DU_AN,
   LOAI_SU_KIEN_CHIA_SE,
+  NOI_THEO_ORIGIN,
   ORIGIN_CAC_APP,
   TRANG_THAI_GOP_Y,
   layMaChiaSe,
@@ -30,6 +31,8 @@ import { layThongKeCloudflarePhu } from './thong-ke-cloudflare.js';
 import {
   capNhatTrangThaiGopY,
   capNhatVaSoSanhXemDuNumi,
+  demDangXem,
+  ghiDangXem,
   ghiDonDaKiemTra,
   ghiSuKienChiaSe,
   layDonDaKiemTra,
@@ -125,6 +128,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     viecLumen,
     nguonKhach,
     engforkid,
+    dangXemEfk,
   ] = await Promise.all([
     buGopYSignVN(env).then(async (hopThuSignVN) => ({
       ...(await layDuLieuTongHop(env.DB, DANH_SACH_DU_AN)),
@@ -138,6 +142,8 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
     layViecLumen(env),
     layNguonKhach(env, { boQuaCache }),
     layDuLieuEngForKid(env),
+    // Lỗi D1 ở đây chỉ làm ẩn số đang xem, không làm hỏng trang tổng quan
+    demDangXem(env.DB).catch(() => null),
   ]);
 
   let thongKeNumi = duLieuNumi.thong_ke_numi || null;
@@ -171,7 +177,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
         du_an_dang_chay: tongHop.du_an.length + 1, // thêm EngForKid
         chia_se: lanToa?.tat_ca ?? null,
       },
-      engforkid: { ...engforkid, chia_se: lanToa?.theo_du_an.engforkid ?? null },
+      engforkid: { ...engforkid, chia_se: lanToa?.theo_du_an.engforkid ?? null, dang_xem: dangXemEfk },
       du_an: tongHop.du_an.map((duAn) => ({
         ...duAn,
         chia_se: lanToa?.theo_du_an[duAn.id] ?? null,
@@ -228,6 +234,21 @@ export default {
         };
         await ghiSuKienChiaSe(env.DB, suKien);
         return phanHoiJson({ ok: true }, 201, cors);
+      }
+
+      // POST /api/dang-xem { noi: 'web' | 'app', phien } — nhịp "đang xem" của EngForKid.
+      // Trang gửi dạng text/plain nên không có preflight.
+      if (duongDan === '/api/dang-xem' && phuongThuc === 'POST') {
+        const origin = request.headers.get('Origin');
+        const noi = NOI_THEO_ORIGIN[origin];
+        if (!noi) return phanHoiJson({ ok: false, error: 'Tên miền này không được phép gửi.' }, 403);
+        const cors = taoCorsTheoOrigin(request, Object.keys(NOI_THEO_ORIGIN));
+        const body = await docJsonAnToan(request);
+        if (typeof body?.phien !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(body.phien)) {
+          return phanHoiJson({ ok: false, error: 'phien không hợp lệ.' }, 400, cors);
+        }
+        await ghiDangXem(env.DB, { phien: body.phien, noi });
+        return phanHoiJson({ ok: true }, 200, cors);
       }
 
       // Preflight CORS cho toàn bộ API

@@ -453,3 +453,32 @@ export async function layDonDaKiemTra(db) {
     return {};
   }
 }
+
+/* Người đang xem web EngForKid và app quản lý: trang gửi nhịp mỗi 60 giây, quá 150 giây coi như đã rời. */
+const HAN_DANG_XEM_GIAY = 150;
+
+async function damBaoBangDangXem(db) {
+  await db
+    .prepare('CREATE TABLE IF NOT EXISTS dang_xem (phien TEXT PRIMARY KEY, noi TEXT NOT NULL, luc INTEGER NOT NULL)')
+    .run();
+}
+
+export async function ghiDangXem(db, { phien, noi }, luc = Math.floor(Date.now() / 1000)) {
+  await damBaoBangDangXem(db);
+  await db
+    .prepare(
+      'INSERT INTO dang_xem (phien, noi, luc) VALUES (?1, ?2, ?3) ON CONFLICT (phien) DO UPDATE SET noi = ?2, luc = ?3'
+    )
+    .bind(phien, noi, luc)
+    .run();
+}
+
+/** @returns {Promise<{ web: number, app: number }>} */
+export async function demDangXem(db, luc = Math.floor(Date.now() / 1000)) {
+  await damBaoBangDangXem(db);
+  await db.prepare('DELETE FROM dang_xem WHERE luc < ?').bind(luc - HAN_DANG_XEM_GIAY).run();
+  const { results } = await db.prepare('SELECT noi, COUNT(*) AS so FROM dang_xem GROUP BY noi').all();
+  const dem = { web: 0, app: 0 };
+  for (const dong of results) dem[dong.noi] = dong.so;
+  return dem;
+}

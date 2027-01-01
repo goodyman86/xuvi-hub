@@ -1091,6 +1091,10 @@ function taoLoiEngForKid(efk) {
 }
 
 /* Thẻ tóm tắt ở Tổng quan */
+function chuDangXemEfk(dx) {
+  return `Đang xem: web ${dinhDangSo.format(dx.web)} · app quản lý ${dinhDangSo.format(dx.app)}`;
+}
+
 function taoTheEngForKid(efk) {
   const the = taoPhanTu('article', 'the-du-an the-engforkid');
   the.dataset.duAn = 'engforkid';
@@ -1103,6 +1107,8 @@ function taoTheEngForKid(efk) {
     taoPhanTu('span', 'cham-mau'),
     taoPhanTu('h3', 'ten-du-an', efk.ten)
   );
+  const dx = efk.dang_xem;
+  if (dx) ten.append(taoPhanTu('span', 'dang-xem', `${dinhDangSo.format(dx.web + dx.app)} đang xem`));
   const dau = taoPhanTu('div', 'dau-the-du-an', ten);
   if (!efk.ok) {
     dau.append(taoPhanTu('span', 'nhan-gop-y-moi', 'Lỗi số liệu'));
@@ -1166,6 +1172,7 @@ function taoTheEngForKid(efk) {
     chiSo.append(chuHomQua);
   }
   const than = taoPhanTu('div', 'than-the-du-an', chiSo);
+  if (dx) than.append(taoPhanTu('p', 'dang-xem-efk', chuDangXemEfk(dx)));
   if (ds7Ngay.length) than.append(taoBieuDo7Ngay(ds7Ngay, efk.ten, 'lượt truy cập'));
   than.append(luoi);
   if (efk.chia_se) than.append(taoBadgeChiaSe(efk.chia_se));
@@ -1310,6 +1317,7 @@ function veKhoiEngForKid(maTab) {
   );
 
   const dau = taoPhanTu('div', 'dau-lan-toa', taoPhanTu('h2', '', 'Số liệu trung tâm'));
+  if (efk.dang_xem) dau.append(taoPhanTu('span', 'ghi-chu-nho', chuDangXemEfk(efk.dang_xem)));
 
   const homNay = (muc) => `Hôm nay: ${dinhDangSo.format(muc.hom_nay)}`;
   const luoi = taoPhanTu(
