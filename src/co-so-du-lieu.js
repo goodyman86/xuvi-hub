@@ -2,6 +2,10 @@ import { DANH_SACH_CHIA_SE, DANH_SACH_DU_AN, LOAI_SU_KIEN_CHIA_SE, layMaChiaSe }
 
 const MUI_GIO_VN = 'Asia/Ho_Chi_Minh';
 
+// Numi đổi cách đếm nút "Xem bản đầy đủ" và đếm lại từ ngày này (Numi PR #70).
+// Bản chụp cũ hơn vẫn giữ trong D1 nhưng không đem so sánh. Numi đổi cách đếm lần nữa thì dời mốc.
+export const MOC_DEM_XEM_DU_NUMI = '2027-01-01';
+
 /**
  * Định dạng mốc thời gian sang YYYY-MM-DD theo múi giờ Việt Nam.
  * @param {Date} [mocThoiGian]
@@ -230,9 +234,9 @@ export async function capNhatVaSoSanhXemDuNumi(db, xemDu, homNay = dinhDangNgayV
       .prepare(
         `SELECT MAX(ngay) AS ngay_truoc
          FROM lich_su_xem_du_numi
-         WHERE ngay < ?`
+         WHERE ngay < ? AND ngay >= ?`
       )
-      .bind(homNay)
+      .bind(homNay, MOC_DEM_XEM_DU_NUMI)
       .first();
 
     const ngaySoSanh = mocTruoc?.ngay_truoc || null;
