@@ -1,7 +1,7 @@
 import { env, exports } from 'cloudflare:workers';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { docCache, ghiCache, layTheHeCache, xoaCache } from '../src/bo-nho-dem.js';
-import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
+import { capNhatVaSoSanhXemDuNumi, layDonDaKiemTra, demDangXem, layThongKeChiaSe } from '../src/co-so-du-lieu.js';
 import { layDangXem } from '../src/dang-xem.js';
 import { buGopYSignVN } from '../src/gop-y-signvn.js';
 import { datTenNguon, gopTheoTen, layMocBatDau, layNguonKhach } from '../src/nguon-khach.js';
@@ -954,5 +954,20 @@ describe('API XuVi Hub', () => {
     expect(res.status).toBe(201);
     const tk = await layThongKeChiaSe(env.DB);
     expect(tk.theo_du_an.engforkid.tong.share_click).toBe(1);
+  });
+
+  it('đếm người đang xem web và app EngForKid, bỏ trang lạ', async () => {
+    const gui = (origin, phien) =>
+      exports.default.fetch('http://example.com/api/dang-xem', {
+        method: 'POST',
+        headers: { Origin: origin },
+        body: JSON.stringify({ phien }),
+      });
+    expect((await gui('https://engforkid.com', 'phien-web-1')).status).toBe(200);
+    expect((await gui('https://engforkid.com', 'phien-web-1')).status).toBe(200);
+    expect((await gui('https://admin.engforkid.com', 'phien-app-1')).status).toBe(200);
+    expect((await gui('https://la.example', 'phien-la-01')).status).toBe(403);
+    expect(await demDangXem(env.DB)).toEqual({ web: 1, app: 1 });
+    expect(await demDangXem(env.DB, Math.floor(Date.now() / 1000) + 600)).toEqual({ web: 0, app: 0 });
   });
 });

@@ -33,6 +33,12 @@ export const DANH_SACH_DU_AN = [
  */
 export const DANH_SACH_CHIA_SE = [...DANH_SACH_DU_AN, { id: 'engforkid', url: 'https://engforkid.com' }];
 
+/** Trang được gửi nhịp "đang xem" của EngForKid, theo Origin. */
+export const NOI_THEO_ORIGIN = {
+  'https://engforkid.com': 'web',
+  'https://admin.engforkid.com': 'app',
+};
+
 export const LOAI_SU_KIEN_CHIA_SE = ['share_click', 'share_open', 'app_install'];
 
 export const TRANG_THAI_GOP_Y = ['moi', 'dang_ngo', 'xong'];

@@ -592,6 +592,13 @@ input:focus-visible {
   white-space: nowrap;
 }
 
+.dang-xem-efk {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-phu, inherit);
+  opacity: 0.8;
+}
+
 .dang-xem::before {
   content: '';
   width: 7px;
