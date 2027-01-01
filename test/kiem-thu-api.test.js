@@ -368,7 +368,13 @@ describe('API XuVi Hub', () => {
     expect(kqTra[0].id).toBe(53);
     expect(kqTra[0].tieu_de).toBe('NCF 281226 053');
 
-    // Lưu mốc hôm qua (2026-12-28)
+    // Bản chụp theo cách đếm cũ (trước mốc 01/01/2027) không được đem so sánh
+    await capNhatVaSoSanhXemDuNumi(env.DB, tk.xem_du, '2026-12-31');
+    const ngayDauDem = await capNhatVaSoSanhXemDuNumi(env.DB, tk.xem_du, '2027-01-01');
+    expect(ngayDauDem.ngay_so_sanh).toBeNull();
+    expect(ngayDauDem.danh_sach[0].chenh_thay_nut).toBeNull();
+
+    // Lưu mốc hôm qua (2027-01-02)
     await capNhatVaSoSanhXemDuNumi(
       env.DB,
       {
@@ -378,12 +384,12 @@ describe('API XuVi Hub', () => {
           { muc: 'Tử vi', thay_nut: 700, da_mo: 595, ti_le: 85 },
         ],
       },
-      '2026-12-28'
+      '2027-01-02'
     );
 
-    // So sánh ngày hôm nay (2026-12-29) với hôm qua (2026-12-28)
-    const sauSoSanh = await capNhatVaSoSanhXemDuNumi(env.DB, tk.xem_du, '2026-12-29');
-    expect(sauSoSanh.ngay_so_sanh).toBe('2026-12-28');
+    // So sánh ngày hôm nay (2027-01-03) với hôm qua (2027-01-02)
+    const sauSoSanh = await capNhatVaSoSanhXemDuNumi(env.DB, tk.xem_du, '2027-01-03');
+    expect(sauSoSanh.ngay_so_sanh).toBe('2027-01-02');
     expect(sauSoSanh.danh_sach[0].chenh_ti_le).toBe(5); // 100 - 95 = +5% (tăng)
     expect(sauSoSanh.danh_sach[0].chenh_da_mo).toBe(8); // 65 - 57 = +8
     expect(sauSoSanh.danh_sach[1].chenh_ti_le).toBe(-2); // 83 - 85 = -2% (giảm)
