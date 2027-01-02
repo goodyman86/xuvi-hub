@@ -1923,7 +1923,7 @@ function veKhuThongKeNumi() {
     const ghiChu = document.createElement('p');
     ghiChu.className = 'ghi-chu-bang-xem-du';
     ghiChu.textContent =
-      'Mỗi khách tính một lần cho mỗi mục trong một lượt ghé, không tính máy này. Dưới 30 lượt thấy nút thì tỉ lệ chưa đáng tin.';
+      'Mỗi khách tính một lần cho mỗi mục trong một lượt ghé, không tính máy này.\nThấy nút: khách nhìn thấy hoặc bấm nút mở bài (mời cà phê).\nĐã mở: khách trả tiền thật và được mở bài, không tính mã quà và mã Admin.';
 
     noiDungBang.append(bocBang, ghiChu);
     khoiXemDu.append(tieuDe, noiDungBang);

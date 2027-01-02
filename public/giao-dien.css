@@ -1338,7 +1338,13 @@ input:focus-visible {
   background-color: var(--nen-phu);
 }
 
+.tieu-de-xem-du .nhan-ngay-gop-y {
+  font-size: 0.96rem;
+  font-weight: 600;
+}
+
 .ghi-chu-bang-xem-du {
+  white-space: pre-line;
   margin: 0;
   padding: 10px 14px 12px;
   border-top: 1px solid var(--border);
