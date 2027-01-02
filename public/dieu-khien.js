@@ -1026,12 +1026,10 @@ function veKhoiLanToa(maTab) {
     luoiSo.append(o);
   }
 
-  const { share_click: soChiaSe, share_open: soMo, app_install: soCai } = chiaSe.tong;
+  // Không tính "cài / mở": app đã cài đếm cả người không đến từ link chia sẻ
+  const { share_click: soChiaSe, share_open: soMo } = chiaSe.tong;
   const cacDong = [
-    [
-      ['Mở / Chia sẻ:', tinhTiLe(soMo, soChiaSe)],
-      ['Cài / Mở:', tinhTiLe(soCai, soMo)],
-    ],
+    [['Mở / Chia sẻ:', tinhTiLe(soMo, soChiaSe)]],
   ];
   for (const [ma, nhan] of [
     ['link', 'Link'],
