@@ -950,6 +950,11 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* Dòng tỉ lệ đứng riêng một hàng, để link và QR thẳng cột */
+.chi-tiet-lan-toa > :first-child {
+  grid-column: 1 / -1;
+}
+
 .chi-tiet-lan-toa strong {
   color: var(--text);
 }
