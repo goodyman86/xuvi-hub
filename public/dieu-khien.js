@@ -1419,10 +1419,32 @@ function taoBieuDo7Ngay(ds7Ngay, ten, donVi) {
 
   const caoNhat = Math.max(1, ...ds7Ngay.map((d) => d.so_luot || 0));
 
+  // Chạm vào cột: dòng giữa trục ngày hiện số của ngày đó, chạm lần nữa thì bỏ chọn
+  const mocGiua = document.createElement('span');
+  mocGiua.textContent = '7 ngày gần nhất';
+  mocGiua.setAttribute('aria-live', 'polite');
+
   for (const diem of ds7Ngay) {
-    const cot = document.createElement('div');
+    const cot = document.createElement('button');
+    cot.type = 'button';
     cot.className = 'cot-ngay';
-    cot.title = `${dinhDangNgayNgan(diem.ngay)}: ${dinhDangSo.format(diem.so_luot)} ${donVi}`;
+    const soLuot = dinhDangSo.format(diem.so_luot || 0);
+    const moTa = `${dinhDangNgayNgan(diem.ngay)}: ${soLuot} ${donVi}`;
+    cot.title = moTa;
+    cot.setAttribute('aria-label', moTa);
+    cot.setAttribute('aria-pressed', 'false');
+    cot.addEventListener('click', (suKien) => {
+      // Không để thẻ dự án bắt cú chạm rồi chuyển tab
+      suKien.stopPropagation();
+      const chon = cot.getAttribute('aria-pressed') !== 'true';
+      for (const khac of bieuDo.children) khac.setAttribute('aria-pressed', 'false');
+      cot.setAttribute('aria-pressed', String(chon));
+      bieuDo.classList.toggle('dang-chon', chon);
+      mocGiua.classList.toggle('dang-chon', chon);
+      mocGiua.textContent = chon
+        ? `${dinhDangNgayNgan(diem.ngay)}: ${soLuot} lượt`
+        : '7 ngày gần nhất';
+    });
 
     const thanh = document.createElement('div');
     thanh.className = `thanh-cot${diem.so_luot === 0 ? ' rong' : ''}`;
@@ -1442,8 +1464,6 @@ function taoBieuDo7Ngay(ds7Ngay, ten, donVi) {
 
   const mocDau = document.createElement('span');
   mocDau.textContent = ngayDau;
-  const mocGiua = document.createElement('span');
-  mocGiua.textContent = '7 ngày gần nhất';
   const mocCuoi = document.createElement('span');
   mocCuoi.textContent = ngayCuoi;
   trucNgay.append(mocDau, mocGiua, mocCuoi);
