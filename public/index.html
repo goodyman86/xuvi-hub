@@ -41,6 +41,38 @@
           <div class="hanh-dong-dau">
             <button
               type="button"
+              id="nut-thong-bao"
+              class="nut-phang nut-thong-bao an"
+              popovertarget="hop-thong-bao"
+              title="Bật thông báo đẩy"
+              aria-label="Bật thông báo đẩy"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+              <span id="nhan-nut-thong-bao">Bật thông báo</span>
+              <span class="cham-trang-thai-push" aria-hidden="true"></span>
+            </button>
+            <div id="hop-thong-bao" popover="auto" class="hop-thong-bao">
+              <div class="dau-hop-push">
+                <strong>Thông báo đẩy</strong>
+                <span id="trang-thai-chip-push" class="chip-trang-thai-push">Đang tắt</span>
+              </div>
+              <p class="mo-ta-push">
+                Nhận báo trực tiếp khi có đơn NCF mới, cảnh báo lệch/trễ đối soát Apps Script, lượt đăng ký học thử EngForKid hoặc góp ý mới từ các app.
+              </p>
+              <p id="thong-tin-thiet-bi-push" class="thong-tin-thiet-bi-push"></p>
+              <div class="nhom-nut-push">
+                <button type="button" id="nut-bat-tat-push" class="nut-chinh">Bật thông báo</button>
+                <button type="button" id="nut-gui-thu-push" class="nut-phang" hidden>
+                  Gửi thử 1 thông báo
+                </button>
+              </div>
+              <p id="loi-thong-bao-push" class="loi-thong-bao-push" role="status" aria-live="polite"></p>
+            </div>
+            <button
+              type="button"
               id="nut-lam-moi"
               class="nut-phang nut-icon-dau an"
               title="Cập nhật lại số liệu"

@@ -26,6 +26,16 @@ import {
 } from '../src/don-numi.js';
 
 import { layDuLieuEngForKid } from '../src/engforkid.js';
+import worker from '../src/xu-ly-api.js';
+import { quetVaGuiThongBao } from '../src/quet-thong-bao.js';
+import {
+  chuanHoaDangKyPush,
+  giaiMaBase64Url,
+  maHoaBase64Url,
+  maHoaPayloadWebPush,
+  sendPushNotification,
+  taoHeaderVapid,
+} from '../src/thong-bao-day.js';
 
 const MAT_KHAU_TEST = 'mat-khau-kiem-thu-xuvi';
 
@@ -66,6 +76,7 @@ describe('API XuVi Hub', () => {
     expect(res.status).toBe(204);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(res.headers.get('Access-Control-Allow-Methods')).toContain('PATCH');
+    expect(res.headers.get('Access-Control-Allow-Methods')).toContain('DELETE');
   });
 
   it('cộng dồn lượt xem hôm nay theo ngày + project_id và từ chối mã dự án lạ', async () => {
@@ -975,5 +986,609 @@ describe('API XuVi Hub', () => {
     expect((await gui('https://la.example', 'phien-la-01')).status).toBe(403);
     expect(await demDangXem(env.DB)).toEqual({ web: 1, app: 1 });
     expect(await demDangXem(env.DB, Math.floor(Date.now() / 1000) + 600)).toEqual({ web: 0, app: 0 });
+  });
+
+  async function taoCapKhoaVapidTest() {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+      'sign',
+      'verify',
+    ]);
+    const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+    const privJwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    return {
+      VAPID_PUBLIC_KEY: maHoaBase64Url(pubRaw),
+      VAPID_PRIVATE_KEY: privJwk.d,
+      publicKey: kp.publicKey,
+    };
+  }
+
+  async function taoSubTest(endpoint = 'https://fcm.googleapis.com/fcm/send/thiet-bi-1') {
+    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+      'deriveBits',
+    ]);
+    const pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+    const authBytes = crypto.getRandomValues(new Uint8Array(16));
+    const p256dh = maHoaBase64Url(pubRaw);
+    const auth = maHoaBase64Url(authBytes);
+    return {
+      endpoint,
+      p256dh,
+      auth,
+      keys: { p256dh, auth },
+      uaPublic: pubRaw,
+      authBytes,
+      keyPair: kp,
+    };
+  }
+
+  async function giaiMaPayloadTest(payloadBytes, sub) {
+    const view = new DataView(
+      payloadBytes.buffer,
+      payloadBytes.byteOffset,
+      payloadBytes.byteLength
+    );
+    const salt = payloadBytes.slice(0, 16);
+    expect(view.getUint32(16, false)).toBe(4096);
+    const idlen = payloadBytes[20];
+    expect(idlen).toBe(65);
+    const asPublic = payloadBytes.slice(21, 21 + idlen);
+    expect(asPublic[0]).toBe(4);
+    const ciphertext = payloadBytes.slice(21 + idlen);
+
+    const enc = new TextEncoder();
+    const noi = (...arrs) => {
+      const out = new Uint8Array(arrs.reduce((s, a) => s + a.length, 0));
+      let off = 0;
+      for (const a of arrs) {
+        out.set(a, off);
+        off += a.length;
+      }
+      return out;
+    };
+    const hkdf = async (s, ikm, info, len) => {
+      const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+      return new Uint8Array(
+        await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: s, info }, k, len * 8)
+      );
+    };
+    const asKey = await crypto.subtle.importKey(
+      'raw',
+      asPublic,
+      { name: 'ECDH', namedCurve: 'P-256' },
+      false,
+      []
+    );
+    const secret = new Uint8Array(
+      await crypto.subtle.deriveBits(
+        { name: 'ECDH', public: asKey },
+        sub.keyPair.privateKey,
+        256
+      )
+    );
+    const ikm = await hkdf(
+      sub.authBytes,
+      secret,
+      noi(enc.encode('WebPush: info\0'), sub.uaPublic, asPublic),
+      32
+    );
+    const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+    const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+    const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt']);
+    const plain = new Uint8Array(
+      await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nonce }, aes, ciphertext)
+    );
+    expect(plain[plain.length - 1]).toBe(2);
+    return JSON.parse(new TextDecoder().decode(plain.slice(0, -1)));
+  }
+
+  it('mã hóa Web Push chuẩn RFC 8291 (aes128gcm) và ký VAPID ES256 hợp lệ', async () => {
+    const vapid = await taoCapKhoaVapidTest();
+    const sub = await taoSubTest();
+
+    const goc = {
+      title: 'Numi · Đơn NCF mới',
+      body: 'NCF 020127 001 · 49.000đ',
+      url: '/?tab=numi&muc=don_ncf',
+      tag: 'numi-don-moi',
+      icon: '/logo-du-an/numi.png',
+    };
+    const maHoa = await maHoaPayloadWebPush(sub, JSON.stringify(goc));
+    expect(await giaiMaPayloadTest(maHoa, sub)).toEqual(goc);
+
+    const header = await taoHeaderVapid(
+      { ...vapid, VAPID_SUBJECT: 'mailto:admin@xuvi.test' },
+      sub.endpoint,
+      1798880000000
+    );
+    const khop = header.match(/^vapid t=([^.]+)\.([^.]+)\.([^,]+), k=(.+)$/);
+    expect(khop).not.toBeNull();
+    expect(khop[4]).toBe(vapid.VAPID_PUBLIC_KEY);
+    const jwtHeader = JSON.parse(new TextDecoder().decode(giaiMaBase64Url(khop[1])));
+    const jwtPayload = JSON.parse(new TextDecoder().decode(giaiMaBase64Url(khop[2])));
+    expect(jwtHeader).toEqual({ typ: 'JWT', alg: 'ES256' });
+    expect(jwtPayload.aud).toBe('https://fcm.googleapis.com');
+    expect(jwtPayload.sub).toBe('mailto:admin@xuvi.test');
+
+    const hopLe = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      vapid.publicKey,
+      giaiMaBase64Url(khop[3]),
+      new TextEncoder().encode(`${khop[1]}.${khop[2]}`)
+    );
+    expect(hopLe).toBe(true);
+
+    expect(chuanHoaDangKyPush({ endpoint: 'https://evil.example/push', keys: sub.keys }).ok).toBe(
+      false
+    );
+    expect(
+      chuanHoaDangKyPush({ subscription: { endpoint: sub.endpoint, keys: sub.keys } }, 'iPhone')
+        .ok
+    ).toBe(true);
+  });
+
+  it('kiểm tra xác thực và mã lỗi cho /api/push-subscribe, /api/push-test và /api/push-notify', async () => {
+    // Thiếu xác thực -> 401
+    expect((await exports.default.fetch('http://example.com/api/push-subscribe')).status).toBe(401);
+    expect(
+      (await exports.default.fetch('http://example.com/api/push-subscribe', { method: 'POST' }))
+        .status
+    ).toBe(401);
+    expect(
+      (await exports.default.fetch('http://example.com/api/push-subscribe', { method: 'DELETE' }))
+        .status
+    ).toBe(401);
+    expect(
+      (await exports.default.fetch('http://example.com/api/push-test', { method: 'POST' })).status
+    ).toBe(401);
+    expect(
+      (await exports.default.fetch('http://example.com/api/push-notify', { method: 'POST' })).status
+    ).toBe(401);
+
+    // Chưa cấu hình VAPID/Supabase -> GET 200 (da_cau_hinh: false), POST/DELETE/test 503
+    const resGet = await exports.default.fetch('http://example.com/api/push-subscribe', {
+      headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+    });
+    expect(resGet.status).toBe(200);
+    expect(await resGet.json()).toEqual({
+      ok: true,
+      da_cau_hinh: false,
+      vapid_public_key: '',
+      so_thiet_bi: 0,
+      da_dang_ky: false,
+    });
+    expect(
+      (
+        await exports.default.fetch('http://example.com/api/push-subscribe', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+        })
+      ).status
+    ).toBe(503);
+    expect(
+      (
+        await exports.default.fetch('http://example.com/api/push-test', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${MAT_KHAU_TEST}` },
+        })
+      ).status
+    ).toBe(503);
+
+    // Đủ cấu hình -> kiểm tra POST/DELETE /api/push-subscribe và POST /api/push-notify bằng PUSH_WEBHOOK_SECRET
+    const vapid = await taoCapKhoaVapidTest();
+    const sub = await taoSubTest('https://web.push.apple.com/test-iphone');
+    const customEnv = {
+      ...env,
+      VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: vapid.VAPID_PRIVATE_KEY,
+      SUPABASE_URL: 'https://supabase.test',
+      SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key',
+      PUSH_WEBHOOK_SECRET: 'khoa-webhook-bi-mat',
+    };
+
+    const cacLenhGoi = [];
+    vi.stubGlobal('fetch', async (url, init = {}) => {
+      cacLenhGoi.push({ url: String(url), method: init.method || 'GET', init });
+      if (String(url).startsWith('https://supabase.test/rest/v1/xuvihub_push_subscriptions')) {
+        if ((init.method || 'GET') === 'GET') {
+          return Response.json([
+            {
+              endpoint: sub.endpoint,
+              p256dh: sub.p256dh,
+              auth: sub.auth,
+              device_label: 'iPhone · Safari',
+            },
+          ]);
+        }
+        return new Response(null, { status: 204 });
+      }
+      return new Response(null, { status: 201 });
+    });
+
+    try {
+      const resBadSub = await worker.fetch(
+        new Request('http://example.com/api/push-subscribe', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${MAT_KHAU_TEST}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ endpoint: 'https://bad.example/1', keys: sub.keys }),
+        }),
+        customEnv,
+        { waitUntil: () => {} }
+      );
+      expect(resBadSub.status).toBe(400);
+
+      const resSave = await worker.fetch(
+        new Request('http://example.com/api/push-subscribe', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${MAT_KHAU_TEST}`,
+            'Content-Type': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1',
+          },
+          body: JSON.stringify({ subscription: { endpoint: sub.endpoint, keys: sub.keys } }),
+        }),
+        customEnv,
+        { waitUntil: () => {} }
+      );
+      expect(resSave.status).toBe(200);
+      expect(await resSave.json()).toEqual({ ok: true, device_label: 'iPhone · Safari' });
+
+      const resBadUrl = await worker.fetch(
+        new Request('http://example.com/api/push-notify', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer khoa-webhook-bi-mat',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ title: 'Test', url: 'https://evil.example' }),
+        }),
+        customEnv,
+        { waitUntil: () => {} }
+      );
+      expect(resBadUrl.status).toBe(400);
+
+      const resNotify = await worker.fetch(
+        new Request('http://example.com/api/push-notify', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Bearer khoa-webhook-bi-mat',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            title: 'Numi · Test Webhook',
+            body: 'Đơn mới 49.000đ',
+            url: '/?tab=numi&muc=don_ncf',
+            tag: 'numi-test',
+            du_an: 'numi',
+          }),
+        }),
+        customEnv,
+        { waitUntil: () => {} }
+      );
+      expect(resNotify.status).toBe(200);
+      expect(await resNotify.json()).toEqual({
+        ok: true,
+        tong: 1,
+        da_gui: 1,
+        that_bai: 0,
+        da_xoa: 0,
+      });
+
+      const lanGuiPush = cacLenhGoi.find((c) => c.url === sub.endpoint);
+      expect(await giaiMaPayloadTest(lanGuiPush.init.body, sub)).toEqual({
+        title: 'Numi · Test Webhook',
+        body: 'Đơn mới 49.000đ',
+        url: '/?tab=numi&muc=don_ncf',
+        tag: 'numi-test',
+        icon: '/logo-du-an/numi.png',
+      });
+
+      const resDel = await worker.fetch(
+        new Request('http://example.com/api/push-subscribe', {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${MAT_KHAU_TEST}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ endpoint: sub.endpoint }),
+        }),
+        customEnv,
+        { waitUntil: () => {} }
+      );
+      expect(resDel.status).toBe(200);
+      expect(
+        cacLenhGoi.some(
+          (c) =>
+            c.method === 'DELETE' &&
+            c.url.includes(encodeURIComponent(sub.endpoint))
+        )
+      ).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('sendPushNotification tự động xóa subscription khỏi Supabase khi endpoint trả 404 hoặc 410', async () => {
+    const vapid = await taoCapKhoaVapidTest();
+    const subOk = await taoSubTest('https://fcm.googleapis.com/fcm/send/ok-1');
+    const sub404 = await taoSubTest('https://fcm.googleapis.com/fcm/send/het-han-404');
+    const sub410 = await taoSubTest('https://web.push.apple.com/het-han-410');
+    const sub500 = await taoSubTest('https://push.services.mozilla.com/loi-tam-500');
+
+    const cacXoa = [];
+    const mockFetch = async (url, init = {}) => {
+      const u = String(url);
+      if (u.startsWith('https://supabase.test/rest/v1/xuvihub_push_subscriptions')) {
+        if (init.method === 'DELETE') {
+          cacXoa.push(u);
+          return new Response(null, { status: 204 });
+        }
+        return Response.json([subOk, sub404, sub410, sub500]);
+      }
+      if (u === subOk.endpoint) return new Response(null, { status: 201 });
+      if (u === sub404.endpoint) return new Response(null, { status: 404 });
+      if (u === sub410.endpoint) return new Response(null, { status: 410 });
+      return new Response(null, { status: 500 });
+    };
+
+    const im = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const kq = await sendPushNotification(
+      {
+        VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY,
+        VAPID_PRIVATE_KEY: vapid.VAPID_PRIVATE_KEY,
+        SUPABASE_URL: 'https://supabase.test',
+        SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key',
+      },
+      {
+        title: 'SignVN · Góp ý mới',
+        body: 'Cần thêm biển báo mới',
+        url: '/?tab=signvn&muc=gop_y',
+        tag: 'gop-y-signvn',
+        duAn: 'signvn',
+      },
+      { fetchImpl: mockFetch, khongChoThuLai: true }
+    );
+    im.mockRestore();
+
+    expect(kq).toEqual({ ok: true, tong: 4, da_gui: 1, that_bai: 3, da_xoa: 2 });
+    expect(cacXoa).toHaveLength(2);
+    expect(cacXoa.some((u) => u.includes(encodeURIComponent(sub404.endpoint)))).toBe(true);
+    expect(cacXoa.some((u) => u.includes(encodeURIComponent(sub410.endpoint)))).toBe(true);
+    expect(cacXoa.some((u) => u.includes(encodeURIComponent(sub500.endpoint)))).toBe(false);
+    expect(cacXoa.some((u) => u.includes(encodeURIComponent(subOk.endpoint)))).toBe(false);
+  });
+
+  it('POST /api/gop-y gửi thông báo tức thì kèm icon và tab tương ứng khi đã cấu hình Push', async () => {
+    const vapid = await taoCapKhoaVapidTest();
+    const sub = await taoSubTest('https://fcm.googleapis.com/fcm/send/gop-y-test');
+    const customEnv = {
+      ...env,
+      VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: vapid.VAPID_PRIVATE_KEY,
+      SUPABASE_URL: 'https://supabase.test',
+      SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key',
+    };
+
+    let payloadGui = null;
+    vi.stubGlobal('fetch', async (url, init = {}) => {
+      if (String(url).startsWith('https://supabase.test/rest/v1/xuvihub_push_subscriptions')) {
+        return Response.json([sub]);
+      }
+      if (String(url) === sub.endpoint) {
+        payloadGui = init.body;
+        return new Response(null, { status: 201 });
+      }
+      return new Response(null, { status: 404 });
+    });
+
+    const tacVuCho = [];
+    try {
+      const res = await worker.fetch(
+        new Request('http://example.com/api/gop-y', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            project_id: 'lumenvn',
+            noi_dung: 'Bổ sung giờ lễ chiều Chúa Nhật nhé.',
+            lien_he: 'lan@example.com',
+          }),
+        }),
+        customEnv,
+        { waitUntil: (p) => tacVuCho.push(p) }
+      );
+      expect(res.status).toBe(201);
+      await Promise.all(tacVuCho);
+      expect(payloadGui).not.toBeNull();
+      expect(await giaiMaPayloadTest(payloadGui, sub)).toEqual({
+        title: 'Lumen VN · Góp ý mới',
+        body: 'Bổ sung giờ lễ chiều Chúa Nhật nhé.\nLiên hệ: lan@example.com',
+        url: '/?tab=lumen&muc=gop_y',
+        tag: 'gop-y-lumenvn',
+        icon: '/logo-du-an/lumenvn.png',
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('quetVaGuiThongBao lưu baseline lần đầu, bắn đủ kịch bản mới và không gửi trùng', async () => {
+    await env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS trang_thai_thong_bao (khoa TEXT PRIMARY KEY, gia_tri TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (datetime(\'now\')))'
+    ).run();
+    await env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS don_da_kiem_tra (don_id INTEGER PRIMARY KEY, dau_lech TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime(\'now\')))'
+    ).run();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM trang_thai_thong_bao'),
+      env.DB.prepare('DELETE FROM don_da_kiem_tra'),
+    ]);
+
+    const vapid = await taoCapKhoaVapidTest();
+    const sub = await taoSubTest('https://fcm.googleapis.com/fcm/send/cron-test');
+    const hopThuSignVN = env.HOP_THU_SIGNVN.get(env.HOP_THU_SIGNVN.idFromName('signvn'));
+    await hopThuSignVN.datThu([]);
+
+    // Đánh dấu đơn 104 là đã kiểm tra để đảm bảo không bị báo lại
+    const dauLech104 = '15000/49000/NCF020127104IQ';
+    await env.DB.prepare('INSERT INTO don_da_kiem_tra (don_id, dau_lech) VALUES (104, ?)').bind(
+      dauLech104
+    ).run();
+
+    let htmlNumi = `
+      <div class="mo">Đơn mở bản đầy đủ: <b>1</b> đơn đã hoàn thành (hôm nay: <b>1</b>), <b>0</b> đơn cần bạn xem.
+        <p class="nhom-don"><small>Đơn đã hoàn thành hôm nay, 02/01/2027 (1):</small></p>
+        <table>
+          <tr><td><b>NCF 020127 100 TUVI</b> <code>AAAA BBBB CCCC</code><br><small>49.000đ, 06:00 02/01/2027, đã mở 06:01 02/01/2027</small></td><td><button name="khoa-don" value="100">Khóa lại</button></td></tr>
+        </table>
+      </div>
+    `;
+    let giaoDichAs = [
+      {
+        as_noi_dung: 'NCF 020127 100 TUVI',
+        as_thoi_gian: '2027-01-02T00:00:00.000Z',
+        as_so_tien: 49000,
+      },
+    ];
+    let duLieuEfk = {
+      ok: true,
+      so_lieu: {
+        dang_ky_hoc_thu: { tong: 5, hom_nay: 1 },
+        chua_dong_hoc_phi: 2,
+        sap_het_buoi: 3,
+      },
+    };
+    const daGuiPayloads = [];
+
+    const customEnv = {
+      ...env,
+      VAPID_PUBLIC_KEY: vapid.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: vapid.VAPID_PRIVATE_KEY,
+      SUPABASE_URL: 'https://supabase.test',
+      SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_test_key',
+      NUMI_ADMIN_KEY: 'khoa-numi-test',
+      NUMI_ORIGIN: 'https://numi.test',
+      NUMI_AS_URL: 'https://script.google.com/macros/s/test/exec',
+      NUMI_AS_KEY: 'khoa-as-test',
+      NUMI: { fetch: async () => new Response(htmlNumi, { status: 200 }) },
+      ENGFORKID: { laySoLieu: async () => duLieuEfk },
+    };
+
+    const mockFetch = async (url, init = {}) => {
+      const u = String(url);
+      if (u.startsWith('https://supabase.test/rest/v1/xuvihub_push_subscriptions')) {
+        return Response.json([sub]);
+      }
+      if (u.startsWith('https://numi.test/api/hop-thu')) {
+        return new Response(htmlNumi, { status: 200 });
+      }
+      if (u === customEnv.NUMI_AS_URL) {
+        return Response.json({ ok: true, danh_sach: giaoDichAs });
+      }
+      if (u === sub.endpoint) {
+        daGuiPayloads.push(await giaiMaPayloadTest(init.body, sub));
+        return new Response(null, { status: 201 });
+      }
+      return new Response(null, { status: 404 });
+    };
+
+    // Lần 1 (07:00 VN): chỉ khởi tạo baseline, chưa bắn thông báo (chưa tới khung 07:30 VN)
+    const kq1 = await quetVaGuiThongBao(customEnv, {
+      bayGio: Date.parse('2027-01-02T00:00:00Z'),
+      fetchImpl: mockFetch,
+      khongChoThuLai: true,
+    });
+    expect(kq1.so_thong_bao).toBe(0);
+    expect(daGuiPayloads).toHaveLength(0);
+
+    // Lần 2 (07:35 VN): phát sinh đơn mới, lệch tiền, lệch nội dung, chờ bank, chưa tự mở, đơn đã kiểm tra, góp ý SignVN bù, đăng ký học thử & nhắc sáng
+    htmlNumi = `
+      <div class="mo">Đơn mở bản đầy đủ: <b>1</b> đơn đã hoàn thành (hôm nay: <b>1</b>), <b>5</b> đơn cần bạn xem.
+        <p class="nhom-don"><small>Đơn cần bạn xem (5):</small></p>
+        <table>
+          <tr><td><b>NCF 020127 101 TUVI</b> <code>1111 2222 3333</code><br><small>49.000đ, 07:20 02/01/2027, khách báo đã chuyển</small></td><td><button name="mo-don" value="101">Đã nhận tiền</button></td></tr>
+          <tr><td><b>NCF 020127 102 IQ</b> <code>4444 5555 6666</code><br><small>49.000đ, 07:30 02/01/2027, khách báo đã chuyển</small></td><td><button name="mo-don" value="102">Đã nhận tiền</button></td></tr>
+          <tr><td><b>NCF 020127 103 TUVI</b> <code>7777 8888 9999</code><br><small>49.000đ, 07:30 02/01/2027, khách báo đã chuyển</small></td><td><button name="mo-don" value="103">Đã nhận tiền</button></td></tr>
+          <tr><td><b>NCF 020127 104 IQ</b> <code>0000 1111 2222</code><br><small>49.000đ, 07:30 02/01/2027, khách báo đã chuyển</small></td><td><button name="mo-don" value="104">Đã nhận tiền</button></td></tr>
+          <tr><td><b>NCF 020127 105 EQ</b> <code>3333 4444 5555</code><br><small>49.000đ, 07:25 02/01/2027, khách báo đã chuyển</small></td><td><button name="mo-don" value="105">Đã nhận tiền</button></td></tr>
+        </table>
+      </div>
+    `;
+    giaoDichAs = [
+      { as_noi_dung: 'NCF 020127 102 IQ', as_thoi_gian: '2027-01-02T00:31:00Z', as_so_tien: 20000 },
+      { as_noi_dung: 'NCF 020127 103 EQ', as_thoi_gian: '2027-01-02T00:31:00Z', as_so_tien: 49000 },
+      { as_noi_dung: 'NCF 020127 104 IQ', as_thoi_gian: '2027-01-02T00:31:00Z', as_so_tien: 15000 },
+      { as_noi_dung: 'NCF 020127 105 EQ', as_thoi_gian: '2027-01-02T00:28:00Z', as_so_tien: 49000 },
+    ];
+    await hopThuSignVN.datThu([
+      {
+        id: 1,
+        luc: '2027-01-02T00:10:00Z',
+        t: 'Góp ý từ SignVN bị trễ',
+        ct: '',
+        nguon: 'nguoi',
+        may: 'iPhone',
+        ma: '',
+      },
+    ]);
+    duLieuEfk = {
+      ok: true,
+      so_lieu: {
+        dang_ky_hoc_thu: { tong: 7, hom_nay: 3 },
+        chua_dong_hoc_phi: 2,
+        sap_het_buoi: 3,
+      },
+    };
+
+    const kq2 = await quetVaGuiThongBao(customEnv, {
+      bayGio: Date.parse('2027-01-02T00:35:00Z'),
+      fetchImpl: mockFetch,
+      khongChoThuLai: true,
+    });
+    expect(kq2.so_thong_bao).toBe(5);
+    expect(kq2.da_gui).toBe(5);
+
+    const theoTag = Object.fromEntries(daGuiPayloads.map((p) => [p.tag, p]));
+    expect(theoTag['numi-don-moi']).toMatchObject({
+      title: 'Numi · 5 đơn NCF mới',
+      url: '/?tab=numi&muc=don_ncf',
+      icon: '/logo-du-an/numi.png',
+    });
+    expect(theoTag['numi-doi-chieu']).toMatchObject({
+      title: 'Numi · 4 cảnh báo đối soát',
+      url: '/?tab=numi&muc=don_ncf&loc=can_xem',
+      icon: '/logo-du-an/numi.png',
+    });
+    expect(theoTag['numi-doi-chieu'].body).toContain('NCF 020127 101 TUVI');
+    expect(theoTag['numi-doi-chieu'].body).toContain('NCF 020127 102 IQ');
+    expect(theoTag['numi-doi-chieu'].body).toContain('NCF 020127 103 TUVI');
+    expect(theoTag['numi-doi-chieu'].body).not.toContain('NCF 020127 104');
+    expect(theoTag['gop-y-signvn']).toMatchObject({
+      title: 'SignVN · Góp ý mới',
+      url: '/?tab=signvn&muc=gop_y',
+      icon: '/logo-du-an/signvn.png',
+    });
+    expect(theoTag['engforkid-hoc-thu']).toMatchObject({
+      title: 'EngForKid · Đăng ký học thử mới',
+      body: 'Có 2 lượt bấm đăng ký học thử mới (hôm nay: 3).',
+      url: '/?tab=engforkid',
+      icon: '/logo-du-an/engforkid.png',
+    });
+    expect(theoTag['engforkid-nhac-sang-2027-01-02']).toMatchObject({
+      title: 'EngForKid · Nhắc buổi sáng',
+      body: '2 học viên chưa đóng học phí · 3 bé sắp hết buổi',
+      url: '/?tab=engforkid',
+      icon: '/logo-du-an/engforkid.png',
+    });
+
+    // Lần 3 (07:40 VN): không đổi dữ liệu -> không bắn trùng
+    const kq3 = await quetVaGuiThongBao(customEnv, {
+      bayGio: Date.parse('2027-01-02T00:40:00Z'),
+      fetchImpl: mockFetch,
+      khongChoThuLai: true,
+    });
+    expect(kq3.so_thong_bao).toBe(0);
+    await hopThuSignVN.datThu([]);
   });
 });

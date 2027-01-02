@@ -1,3 +1,5 @@
+import { khoiTaoThongBaoDay } from './thong-bao-day.js';
+
 const KHOA_GIAO_DIEN = 'xuvihub_theme';
 
 const NHAN_TRANG_THAI = [
@@ -28,6 +30,7 @@ const trangThai = {
 
 const phanTu = {
   ngayHienTai: document.getElementById('ngay-hien-tai'),
+  nutThongBao: document.getElementById('nut-thong-bao'),
   nutLamMoi: document.getElementById('nut-lam-moi'),
   nutDoiNen: document.getElementById('nut-doi-nen'),
   nutKhoa: document.getElementById('nut-khoa'),
@@ -162,9 +165,11 @@ function hienThanhDieuHuong(hien) {
 }
 
 function hienManKhoa(thongBaoLoi = '') {
+  thongBaoDay?.dongHop();
   hienThanhDieuHuong(false);
   phanTu.manCho?.classList.add('an');
   phanTu.noiDungChinh.classList.add('an');
+  phanTu.nutThongBao?.classList.add('an');
   phanTu.nutLamMoi.classList.add('an');
   phanTu.nutKhoa.classList.add('an');
   phanTu.manKhoa.classList.remove('an');
@@ -177,12 +182,82 @@ function hienManKhoa(thongBaoLoi = '') {
 }
 
 function hienDashboard() {
+  const vuaVao = phanTu.noiDungChinh.classList.contains('an');
   hienThanhDieuHuong(true);
   phanTu.manCho?.classList.add('an');
   phanTu.manKhoa.classList.add('an');
   phanTu.noiDungChinh.classList.remove('an');
+  phanTu.nutThongBao?.classList.remove('an');
   phanTu.nutLamMoi.classList.remove('an');
   phanTu.nutKhoa.classList.remove('an');
+  if (vuaVao) thongBaoDay?.dongBoTrangThai();
+}
+
+const thongBaoDay = khoiTaoThongBaoDay({
+  goiApi,
+  hienThongBao,
+  khiHetPhien: hienManKhoa,
+});
+
+function docDichTuUrl(searchChuoi) {
+  const thamSo = new URLSearchParams(searchChuoi || '');
+  const tabRaw = (thamSo.get('tab') || '').trim().toLowerCase();
+  const mucRaw = (thamSo.get('muc') || '').trim().toLowerCase();
+  const locRaw = (thamSo.get('loc') || '').trim().toLowerCase();
+  if (!tabRaw && !mucRaw && !locRaw) return null;
+
+  if (tabRaw === 'don_ncf') {
+    return { tab: 'numi', muc: 'don_ncf', loc: locRaw };
+  }
+  if (tabRaw === 'gop_y') {
+    return { tab: 'tong_quan', muc: 'gop_y', loc: locRaw };
+  }
+  const banDoTab = {
+    tong_quan: 'tong_quan',
+    numi: 'numi',
+    engforkid: 'engforkid',
+    signvn: 'signvn',
+    lumen: 'lumenvn',
+    lumenvn: 'lumenvn',
+  };
+  const tab = banDoTab[tabRaw] || 'tong_quan';
+  const muc = mucRaw === 'don_ncf' || mucRaw === 'gop_y' || mucRaw === 'du_an' ? mucRaw : null;
+  return { tab, muc, loc: locRaw };
+}
+
+function apDungDichDieuHuong(dich) {
+  if (!dich) return;
+  if (dich.tab === 'numi' && dich.loc === 'can_xem') {
+    trangThai.boLocDonNumi = 'can_xem';
+    if (trangThai.duLieu) veKhuDonNumi();
+  }
+  const boLoc = dich.tab === 'tong_quan' ? 'tat_ca' : boLocTheoTab(dich.tab);
+  apDungTabWorkspace(dich.tab, dich.muc, boLoc);
+}
+
+let dichChoMo = docDichTuUrl(window.location.search);
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || data.type !== 'xuvihub-mo-dich' || typeof data.url !== 'string') return;
+    try {
+      const target = new URL(data.url, window.location.origin);
+      if (target.origin !== window.location.origin) return;
+      window.history.replaceState(null, '', `${target.pathname}${target.search}`);
+      const dich = docDichTuUrl(target.search);
+      if (dich) {
+        if (trangThai.duLieu) {
+          apDungDichDieuHuong(dich);
+          taiDuLieu({ epLamMoi: true, tuDong: true });
+        } else {
+          dichChoMo = dich;
+        }
+      }
+    } catch {
+      // Bỏ qua URL tin nhắn không hợp lệ
+    }
+  });
 }
 
 /* --- Tải và tự làm mới số liệu --- */
@@ -258,6 +333,11 @@ async function taiDuLieu({
     trangThai.lastRefreshAt = Date.now();
     hienDashboard();
     veToanBoGiaoDien();
+    if (dichChoMo) {
+      const dich = dichChoMo;
+      dichChoMo = null;
+      apDungDichDieuHuong(dich);
+    }
     const oTraMoi = document.querySelector('.o-tra-don');
     if (oTraMoi && chuDangGo !== undefined) oTraMoi.value = chuDangGo;
     taiDoiChieuNumi(epLamMoi);

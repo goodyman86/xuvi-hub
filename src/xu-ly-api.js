@@ -50,6 +50,18 @@ import {
   thucHienThaoTacNumi,
   traDonNumi,
 } from './don-numi.js';
+import { quetVaGuiThongBao } from './quet-thong-bao.js';
+import {
+  anToanUrlNoiBo,
+  chuanHoaDangKyPush,
+  coCauHinhPush,
+  coCauHinhSupabasePush,
+  laEndpointHopLe,
+  layDanhSachDangKyPush,
+  luuDangKyPush,
+  sendPushNotification,
+  xoaDangKyPush,
+} from './thong-bao-day.js';
 import {
   CORS_HEADERS,
   kiemTraQuyenAdmin,
@@ -66,6 +78,25 @@ import {
 
 const DO_DAI_NOI_DUNG_TOI_DA = 2000;
 const DO_DAI_LIEN_HE_TOI_DA = 200;
+
+function rutGonNoiDungGopY(noiDung, lienHe = '') {
+  const sach = String(noiDung || '').replace(/\s+/g, ' ').trim();
+  const tomTat = sach.length <= 160 ? sach : `${sach.slice(0, 159).trimEnd()}…`;
+  return lienHe ? `${tomTat}\nLiên hệ: ${lienHe}` : tomTat;
+}
+
+async function kiemTraQuyenWebhookPush(request, env) {
+  const webhookSecret =
+    typeof env.PUSH_WEBHOOK_SECRET === 'string' ? env.PUSH_WEBHOOK_SECRET.trim() : '';
+  const authHeader = request.headers.get('Authorization') || '';
+  if (webhookSecret && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token && (await soSanhAnToan(token, webhookSecret))) {
+      return null;
+    }
+  }
+  return kiemTraQuyenAdmin(request, env);
+}
 
 /**
  * Đọc JSON body an toàn, tránh lỗi khi client gửi payload sai định dạng.
@@ -196,7 +227,7 @@ async function taoTongHop(env, locChiaSe, boQuaCache) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const duongDan = url.pathname;
     const phuongThuc = request.method.toUpperCase();
@@ -347,6 +378,30 @@ export default {
           noiDung,
           lienHe,
         });
+
+        if (coCauHinhPush(env)) {
+          const tabDich = duAn.id === 'lumenvn' ? 'lumen' : duAn.id;
+          const tacVuPush = sendPushNotification(env, {
+            title: `${duAn.ten} · Góp ý mới`,
+            body: rutGonNoiDungGopY(noiDung, lienHe),
+            url: `/?tab=${tabDich}&muc=gop_y`,
+            tag: `gop-y-${duAn.id}`,
+            duAn: duAn.id,
+          }).catch((loi) => {
+            console.error(
+              JSON.stringify({
+                message: 'loi_push_gop_y',
+                project_id: duAn.id,
+                error: loi instanceof Error ? loi.message : String(loi),
+              })
+            );
+          });
+          if (ctx && typeof ctx.waitUntil === 'function') {
+            ctx.waitUntil(tacVuPush);
+          } else {
+            await tacVuPush;
+          }
+        }
 
         return phanHoiJson({ ok: true, gop_y: gopY }, 201);
       }
@@ -561,6 +616,173 @@ export default {
         return phanHoiJson({ ok: true, gop_y: capNhat }, 200);
       }
 
+      // GET /api/push-subscribe — trả VAPID public key và trạng thái đăng ký trên Supabase
+      if (duongDan === '/api/push-subscribe' && phuongThuc === 'GET') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const endpointTra = (url.searchParams.get('endpoint') || '').trim();
+        const ds = coCauHinhSupabasePush(env) ? await layDanhSachDangKyPush(env) : [];
+        return phanHoiJson(
+          {
+            ok: true,
+            da_cau_hinh: coCauHinhPush(env),
+            vapid_public_key:
+              typeof env.VAPID_PUBLIC_KEY === 'string' ? env.VAPID_PUBLIC_KEY.trim() : '',
+            so_thiet_bi: ds.length,
+            da_dang_ky: Boolean(endpointTra && ds.some((dong) => dong.endpoint === endpointTra)),
+          },
+          200
+        );
+      }
+
+      // POST /api/push-subscribe — lưu hoặc cập nhật Web Push subscription
+      if (duongDan === '/api/push-subscribe' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        if (!coCauHinhSupabasePush(env)) {
+          return phanHoiJson(
+            { ok: false, error: 'Chưa cấu hình SUPABASE_SERVICE_ROLE_KEY trên Worker.' },
+            503
+          );
+        }
+
+        const body = await docJsonAnToan(request);
+        const chuanHoa = chuanHoaDangKyPush(body, request.headers.get('User-Agent') || '');
+        if (!chuanHoa.ok) {
+          return phanHoiJson({ ok: false, error: chuanHoa.error }, 400);
+        }
+
+        const ketQua = await luuDangKyPush(env, chuanHoa.subscription);
+        if (!ketQua.ok) {
+          return phanHoiJson({ ok: false, error: ketQua.error }, ketQua.status || 502);
+        }
+        return phanHoiJson(
+          { ok: true, device_label: chuanHoa.subscription.device_label },
+          200
+        );
+      }
+
+      // DELETE /api/push-subscribe — hủy đăng ký khi tắt thông báo
+      if (duongDan === '/api/push-subscribe' && phuongThuc === 'DELETE') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        if (!coCauHinhSupabasePush(env)) {
+          return phanHoiJson(
+            { ok: false, error: 'Chưa cấu hình SUPABASE_SERVICE_ROLE_KEY trên Worker.' },
+            503
+          );
+        }
+
+        const body = await docJsonAnToan(request);
+        const endpoint =
+          (typeof body?.endpoint === 'string' && body.endpoint.trim()) ||
+          (url.searchParams.get('endpoint') || '').trim();
+        if (!laEndpointHopLe(endpoint)) {
+          return phanHoiJson({ ok: false, error: 'Địa chỉ endpoint thông báo không hợp lệ.' }, 400);
+        }
+
+        const ketQua = await xoaDangKyPush(env, endpoint);
+        if (!ketQua.ok) {
+          return phanHoiJson({ ok: false, error: ketQua.error }, ketQua.status || 502);
+        }
+        return phanHoiJson({ ok: true }, 200);
+      }
+
+      // POST /api/push-test — gửi thử 1 thông báo tới thiết bị hiện tại (hoặc tất cả thiết bị)
+      if (duongDan === '/api/push-test' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenAdmin(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const body = await docJsonAnToan(request);
+        const endpoint = typeof body?.endpoint === 'string' ? body.endpoint.trim() : '';
+        if (endpoint && !laEndpointHopLe(endpoint)) {
+          return phanHoiJson({ ok: false, error: 'Địa chỉ endpoint thông báo không hợp lệ.' }, 400);
+        }
+
+        const ketQua = await sendPushNotification(
+          env,
+          {
+            title: 'XuVi Hub · Thông báo thử',
+            body: 'Kết nối Web Push hoạt động tốt trên thiết bị này.',
+            url: '/',
+            tag: 'xuvihub-test',
+            duAn: 'hub',
+          },
+          { endpointChiDinh: endpoint }
+        );
+        if (ketQua.chua_cau_hinh) {
+          return phanHoiJson({ ok: false, error: ketQua.error }, 503);
+        }
+        return phanHoiJson(
+          {
+            ok: ketQua.ok,
+            tong: ketQua.tong,
+            da_gui: ketQua.da_gui,
+            that_bai: ketQua.that_bai,
+            da_xoa: ketQua.da_xoa,
+            ...(ketQua.da_gui === 0 && ketQua.tong === 0
+              ? { error: 'Chưa có thiết bị nào đăng ký thông báo đẩy.' }
+              : {}),
+          },
+          200
+        );
+      }
+
+      // POST /api/push-notify — webhook nội bộ (PUSH_WEBHOOK_SECRET hoặc phiên admin) để các app chủ động bắn báo
+      if (duongDan === '/api/push-notify' && phuongThuc === 'POST') {
+        const loiXacThuc = await kiemTraQuyenWebhookPush(request, env);
+        if (loiXacThuc) return loiXacThuc;
+
+        const body = await docJsonAnToan(request);
+        const title = typeof body?.title === 'string' ? body.title.trim() : '';
+        if (!title || title.length > 120) {
+          return phanHoiJson(
+            { ok: false, error: 'Tiêu đề (title) bắt buộc và tối đa 120 ký tự.' },
+            400
+          );
+        }
+
+        const noiDung = typeof body?.body === 'string' ? body.body.trim() : '';
+        if (noiDung.length > 500) {
+          return phanHoiJson({ ok: false, error: 'Nội dung (body) tối đa 500 ký tự.' }, 400);
+        }
+
+        const urlRaw = body?.url === undefined ? '/' : typeof body.url === 'string' ? body.url.trim() : '';
+        if (!urlRaw.startsWith('/') || urlRaw.startsWith('//')) {
+          return phanHoiJson(
+            { ok: false, error: 'Đường dẫn (url) phải là đường dẫn nội bộ bắt đầu bằng "/".' },
+            400
+          );
+        }
+
+        const tag = typeof body?.tag === 'string' ? body.tag.trim().slice(0, 80) : '';
+        const duAn = typeof body?.du_an === 'string' ? body.du_an.trim().toLowerCase() : '';
+
+        const ketQua = await sendPushNotification(env, {
+          title,
+          body: noiDung,
+          url: anToanUrlNoiBo(urlRaw),
+          tag,
+          duAn,
+        });
+        if (ketQua.chua_cau_hinh) {
+          return phanHoiJson({ ok: false, error: ketQua.error }, 503);
+        }
+        return phanHoiJson(
+          {
+            ok: ketQua.ok,
+            tong: ketQua.tong,
+            da_gui: ketQua.da_gui,
+            that_bai: ketQua.that_bai,
+            da_xoa: ketQua.da_xoa,
+          },
+          200
+        );
+      }
+
       // Các đường dẫn /api/* khác
       if (duongDan.startsWith('/api/')) {
         return phanHoiJson({ ok: false, error: 'Không tìm thấy đường dẫn API.' }, 404);
@@ -572,6 +794,15 @@ export default {
         if (duongDan === '/theo-doi.js') {
           const headers = new Headers(phanHoiTinh.headers);
           headers.set('Access-Control-Allow-Origin', CORS_HEADERS['Access-Control-Allow-Origin']);
+          return new Response(phanHoiTinh.body, {
+            status: phanHoiTinh.status,
+            statusText: phanHoiTinh.statusText,
+            headers,
+          });
+        }
+        if (duongDan === '/sw.js') {
+          const headers = new Headers(phanHoiTinh.headers);
+          headers.set('Cache-Control', 'no-cache');
           return new Response(phanHoiTinh.body, {
             status: phanHoiTinh.status,
             statusText: phanHoiTinh.statusText,
@@ -593,5 +824,18 @@ export default {
       );
       return phanHoiJson({ ok: false, error: 'Đã xảy ra lỗi hệ thống.' }, 500);
     }
+  },
+
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(
+      quetVaGuiThongBao(env).catch((loi) => {
+        console.error(
+          JSON.stringify({
+            message: 'loi_cron_thong_bao_day',
+            error: loi instanceof Error ? loi.message : String(loi),
+          })
+        );
+      })
+    );
   },
 };

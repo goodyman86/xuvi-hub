@@ -486,3 +486,89 @@ export async function demDangXem(db, luc = Math.floor(Date.now() / 1000)) {
   for (const dong of results) dem[dong.noi] = dong.so;
   return dem;
 }
+
+/* Trạng thái quét và chống gửi trùng thông báo đẩy (tự tạo bảng vì deploy từ GitHub không chạy migration remote). */
+async function damBaoBangTrangThaiThongBao(db) {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS trang_thai_thong_bao (
+        khoa TEXT PRIMARY KEY,
+        gia_tri TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+}
+
+/**
+ * Đọc các mốc trạng thái thông báo từ D1.
+ * @param {D1Database} db
+ * @param {string[]} [dsKhoa]
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function docTrangThaiThongBao(db, dsKhoa) {
+  await damBaoBangTrangThaiThongBao(db);
+  if (Array.isArray(dsKhoa) && dsKhoa.length > 0) {
+    const dauHoi = dsKhoa.map(() => '?').join(', ');
+    const { results } = await db
+      .prepare(`SELECT khoa, gia_tri FROM trang_thai_thong_bao WHERE khoa IN (${dauHoi})`)
+      .bind(...dsKhoa)
+      .all();
+    return Object.fromEntries((results || []).map((dong) => [dong.khoa, String(dong.gia_tri)]));
+  }
+  const { results } = await db.prepare('SELECT khoa, gia_tri FROM trang_thai_thong_bao').all();
+  return Object.fromEntries((results || []).map((dong) => [dong.khoa, String(dong.gia_tri)]));
+}
+
+/**
+ * Ghi (upsert) một hoặc nhiều cặp khóa-giá trị vào bảng trang_thai_thong_bao.
+ * @param {D1Database} db
+ * @param {Record<string, string>} capKhoaGiaTri
+ */
+export async function ghiTrangThaiThongBao(db, capKhoaGiaTri) {
+  const cacCap = Object.entries(capKhoaGiaTri || {}).filter(
+    ([khoa, giaTri]) => typeof khoa === 'string' && khoa && giaTri !== undefined && giaTri !== null
+  );
+  if (cacCap.length === 0) return;
+
+  await damBaoBangTrangThaiThongBao(db);
+  const lenh = cacCap.map(([khoa, giaTri]) =>
+    db
+      .prepare(
+        `INSERT INTO trang_thai_thong_bao (khoa, gia_tri, updated_at)
+         VALUES (?, ?, datetime('now'))
+         ON CONFLICT (khoa) DO UPDATE SET
+           gia_tri = excluded.gia_tri,
+           updated_at = datetime('now')`
+      )
+      .bind(khoa, String(giaTri))
+  );
+  await db.batch(lenh);
+}
+
+/**
+ * Kiểm tra xem góp ý cùng project_id và nội dung đã xuất hiện trong soPhut phút gần nhất hay chưa
+ * (dùng để chống gửi trùng giữa POST /api/gop-y tức thì và cron quét gop_y_numi).
+ * @param {D1Database} db
+ * @param {string} projectId
+ * @param {string} noiDung
+ * @param {number} [soPhut=30]
+ */
+export async function daCoGopYGanDay(db, projectId, noiDung, soPhut = 30) {
+  const sach = String(noiDung || '').trim();
+  if (!projectId || !sach) return false;
+  const phutHopLe = Number.isFinite(soPhut) && soPhut > 0 ? Math.floor(soPhut) : 30;
+  const dong = await db
+    .prepare(
+      `SELECT 1 AS co
+       FROM gop_y
+       WHERE project_id = ?1
+         AND TRIM(noi_dung) = ?2
+         AND created_at >= datetime('now', ?3)
+       LIMIT 1`
+    )
+    .bind(projectId, sach, `-${phutHopLe} minutes`)
+    .first();
+  return Boolean(dong?.co);
+}
+

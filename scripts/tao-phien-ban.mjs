@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const goc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const thuMucPublic = path.join(goc, 'public');
-const cacTep = ['index.html', 'giao-dien.css', 'dieu-khien.js', 'ban-moi.js', 'theo-doi.js'];
+const cacTep = ['index.html', 'giao-dien.css', 'dieu-khien.js', 'thong-bao-day.js', 'sw.js', 'ban-moi.js', 'theo-doi.js'];
 
 const hash = crypto.createHash('sha256');
 for (const ten of cacTep) {

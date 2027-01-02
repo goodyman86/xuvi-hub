@@ -4,7 +4,7 @@ const THOI_HAN_GHI_NHO_GIAY = 7 * 24 * 60 * 60; // 7 ngày
 
 export const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Password',
   'Access-Control-Max-Age': '86400',
 };

@@ -200,3 +200,54 @@ Dưới mỗi đơn NCF của Numi có dòng `Bank` (giờ app ngân hàng báo 
    ```
 
 Không cần triển khai lại Apps Script, vì mã nạp `core.js` từ Drive mỗi lần chạy.
+
+---
+
+## 7. Thông báo đẩy Web Push (PWA) trực tiếp (không qua Telegram)
+
+XuVi Hub gửi Web Push trực tiếp bằng **Cloudflare Workers + Web Crypto API** (chuẩn RFC 8291 / RFC 8292) và lưu danh sách thiết bị ở bảng riêng `public.xuvihub_push_subscriptions` trên Supabase project `gio-le` (không dùng chung `public.push_subscriptions` của Lumen VN).
+
+### 7.1. Tạo bảng trên Supabase `gio-le`
+Chạy nội dung file `docs/supabase-thong-bao-day.sql` trong **Supabase → SQL Editor** (đã tạo sẵn nếu dùng MCP).
+
+### 7.2. Sinh cặp khóa VAPID & đặt Cloudflare Secrets
+Chạy lệnh 1 dòng bằng Node.js để sinh cặp khóa P-256 base64url:
+
+```bash
+node -e "const crypto = require('node:crypto'); const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }); const pub = publicKey.export({ format: 'jwk' }); const priv = privateKey.export({ format: 'jwk' }); const rawPub = Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, 'base64url'), Buffer.from(pub.y, 'base64url')]).toString('base64url'); console.log('VAPID_PUBLIC_KEY=' + rawPub); console.log('VAPID_PRIVATE_KEY=' + priv.d);"
+```
+
+Sau đó đặt các secret trên Worker `xuvi-hub` (không lưu vào mã nguồn):
+
+```bash
+npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY   # khóa service_role hoặc sb_secret_... của Supabase gio-le
+# Tùy chọn:
+npx wrangler secret put VAPID_SUBJECT               # mặc định mailto:goodyman86@gmail.com
+npx wrangler secret put SUPABASE_URL                # mặc định https://wquagaeuucxpqenftwcd.supabase.co
+npx wrangler secret put PUSH_WEBHOOK_SECRET         # khóa Bearer cho POST /api/push-notify
+```
+
+### 7.3. Bật & gửi thử trên iPhone / Desktop
+1. **iPhone (Safari):** mở XuVi Hub → bấm **Chia sẻ → Thêm vào Màn hình chính** → mở từ biểu tượng ngoài màn hình chính → đăng nhập.
+2. Bấm nút **Bật thông báo** trên thanh đầu trang → **Bật thông báo** → chọn **Cho phép**.
+3. Sau khi trạng thái chuyển sang **Đang bật**, bấm **Gửi thử 1 thông báo** để kiểm tra ngay.
+
+### 7.4. Các kịch bản tự động & webhook nội bộ
+- **Góp ý mới** (`POST /api/gop-y`): bắn tức thì kèm icon dự án và mở thẳng `/?tab=<du_an>&muc=gop_y`.
+- **Cron 5 phút/lần** (`*/5 * * * *`):
+  - **Numi:** đơn NCF mới (`/?tab=numi&muc=don_ncf`), cảnh báo lệch tiền/lệch nội dung/trễ đối soát Apps Script (`/?tab=numi&muc=don_ncf&loc=can_xem`), góp ý mới dự phòng.
+  - **SignVN:** góp ý mới vừa đồng bộ bù từ Durable Object `HopThu`.
+  - **EngForKid:** lượt bấm đăng ký học thử mới và nhắc buổi sáng lúc **07:30 giờ VN** (khi còn học viên chưa đóng học phí hoặc sắp hết buổi).
+- **Webhook nội bộ `POST /api/push-notify`** (xác thực `Authorization: Bearer <PUSH_WEBHOOK_SECRET>` hoặc phiên admin):
+
+```bash
+curl -X POST https://xuvi-hub.goodyman86-a14.workers.dev/api/push-notify \
+  -H "Authorization: Bearer <PUSH_WEBHOOK_SECRET>" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Numi · Đơn mới","body":"NCF 020127 001 · 49.000đ","url":"/?tab=numi&muc=don_ncf","tag":"numi-don-moi","du_an":"numi"}'
+```
+
+Subscription trả lỗi `404` hoặc `410` từ Apple/Google/Mozilla/Microsoft sẽ tự động bị xóa khỏi Supabase.
+

@@ -14,3 +14,16 @@ NUMI_BYPASS_KEY=
 # NUMI_AS_KEY = trùng với Script Property NUMI_DOC_KEY bên Apps Script
 NUMI_AS_URL=
 NUMI_AS_KEY=
+
+# Web Push Notification (PWA) trực tiếp (lưu subscription trên Supabase gio-le, bảng xuvihub_push_subscriptions):
+# VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY: cặp khóa P-256 base64url (xem hướng dẫn lệnh node -e trong huong-dan.md)
+# VAPID_SUBJECT: dạng mailto:... hoặc https://... (bắt buộc cho Apple APNs)
+# SUPABASE_URL: mặc định https://wquagaeuucxpqenftwcd.supabase.co nếu bỏ trống
+# SUPABASE_SERVICE_ROLE_KEY: khóa service_role (hoặc sb_secret_...) của Supabase gio-le
+# PUSH_WEBHOOK_SECRET: (tùy chọn) khóa Bearer cho webhook nội bộ POST /api/push-notify
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:goodyman86@gmail.com
+SUPABASE_URL=https://wquagaeuucxpqenftwcd.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=
+PUSH_WEBHOOK_SECRET=

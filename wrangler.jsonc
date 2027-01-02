@@ -42,6 +42,9 @@
       { "name": "HOP_THU_LUMEN", "class_name": "Inbox", "script_name": "gio-le" }
     ]
   },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   "observability": {
     "enabled": true,
     "logs": {
