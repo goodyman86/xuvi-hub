@@ -765,6 +765,13 @@ input:focus-visible {
   justify-content: flex-end;
   height: 100%;
   position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .thanh-cot {
@@ -780,8 +787,23 @@ input:focus-visible {
   background-color: var(--border);
 }
 
-.cot-ngay:hover .thanh-cot:not(.rong) {
-  opacity: 0.8;
+@media (hover: hover) {
+  .cot-ngay:hover .thanh-cot:not(.rong) {
+    opacity: 0.8;
+  }
+}
+
+.bieu-do-7-ngay.dang-chon .cot-ngay[aria-pressed='false'] .thanh-cot {
+  opacity: 0.35;
+}
+
+.cot-ngay[aria-pressed='true'] .thanh-cot.rong {
+  background-color: var(--chu-mo);
+}
+
+.nhan-truc-ngay .dang-chon {
+  color: var(--text);
+  font-weight: 650;
 }
 
 .nhan-truc-ngay {
